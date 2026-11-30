@@ -673,7 +673,7 @@ final class ProfileCoordinator: NSObject, Coordinator {
         /// Due to ``DeleteRevokeView`` having an inner flow,
         /// we don't want to add this to a ``UINavigationController``,
         /// but present the ``UIHostingController`` directly.
-        let vc = DarkModeUIHostingController(rootView: deleteRevokeView)
+        let vc = UIHostingController(rootView: deleteRevokeView)
         vc.modalPresentationStyle = .overFullScreen
         modalRouter.rootViewController.present(vc, animated: true)
     }

@@ -13,9 +13,18 @@ struct InfoGroupBoxStyle: GroupBoxStyle {
         .fixedSize(horizontal: false, vertical: true)
         .padding()
         .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .fill(.gray.opacity(0.2))
         )
+    }
+
+    private var cornerRadius: CGFloat {
+        if #available(iOS 26.0, *) {
+            26
+        }
+        else {
+            8
+        }
     }
 }
 

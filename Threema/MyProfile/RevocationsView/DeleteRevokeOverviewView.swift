@@ -80,6 +80,7 @@ struct DeleteRevokeOverviewView: View {
                 .frame(maxHeight: .infinity)
                 .frame(minHeight: proxy.size.height)
             }
+            .scrollBounceBehavior(.basedOnSize)
             .alert(
                 String.localizedStringWithFormat(
                     #localize("my_profile_delete_info_alert_title"),

@@ -72,6 +72,7 @@ struct RemoteSecretBlockView: View {
         .multilineTextAlignment(.center)
         .padding(24)
         .ignoresSafeArea(.all, edges: [.top, .horizontal])
+        .debugLogAccessibilityAction()
     }
 }
 

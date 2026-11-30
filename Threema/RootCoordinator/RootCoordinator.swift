@@ -25,6 +25,9 @@ final class RootCoordinator: Coordinator {
     /// that never backgrounded the scene, and those must not re-lock the app.
     private var didLeaveForegroundSinceUnlock = false
 
+    /// Creates the passcode for private chats restored without one (see `checkHasPrivateChats(appContainer:)`)
+    private lazy var privateChatsPasscodeLockScreen = LockScreen(isLockScreenController: false)
+
     private var passcodeCoordinator: PasscodeCoordinator? {
         childCoordinators.lazy.compactMap {
             $0 as? PasscodeCoordinator
@@ -81,6 +84,27 @@ final class RootCoordinator: Coordinator {
     private var isSceneForeground: Bool {
         windowScene.activationState != .background
     }
+
+    /// Whether the debug log screen may be opened (two fingers held for 3 seconds), set by the launch transitions
+    private var debugLogAccess = DebugLogAccess.denied
+
+    /// Opens the debug log screen, see `showDebugLogIfAllowed()`
+    private lazy var debugLogGesture = DebugLogGesture { [weak self] in
+        self?.showDebugLogIfAllowed()
+    }
+
+    private enum DebugLogAccess {
+        /// No debug log screen: before the launch sequence starts and on the passcode screen (the advanced settings can
+        /// be reached after unlocking)
+        case denied
+        /// Before the app is ready, while the passcode or DualLock might protect the debug log
+        case setupLogs
+        /// Before the app is ready, while nothing protects the debug log
+        case allLogs
+        /// In the app, only while the license entry covers it (the advanced settings have the debug log otherwise) and
+        /// the passcode doesn't lock it
+        case inApp
+    }
     
     deinit {
         for observer in screenshotObservers {
@@ -101,7 +125,11 @@ final class RootCoordinator: Coordinator {
 
     func start() {
         window.makeSecure()
-        
+        debugLogGesture.install(on: window)
+        DebugLogAccessibility.handler = { [weak self] in
+            self?.showDebugLogIfAllowed() ?? false
+        }
+
         childCoordinators.append(loadingCoordinator)
         loadingCoordinator.start()
         
@@ -309,6 +337,48 @@ final class RootCoordinator: Coordinator {
         }
     }
 
+    // MARK: - Debug Log
+
+    /// Opens the debug log screen where the advanced settings can't be reached: while loading, during onboarding, on
+    /// the DualLock screens, after a failed launch, and on the license entry. Where the passcode or DualLock might
+    /// protect the debug log, only the setup logs are shared.
+    ///
+    /// - Returns: Whether the debug log screen is shown
+    @discardableResult
+    func showDebugLogIfAllowed() -> Bool {
+        guard let log = allowedDebugLog,
+              let topViewController = window.rootViewController?.topmostPresentedViewController else {
+            return false
+        }
+        guard !(topViewController is DebugLogViewController) else {
+            return true
+        }
+        topViewController.present(DebugLogViewController(log: log), animated: true)
+        return true
+    }
+
+    /// `nil` if the debug log screen must not open
+    private var allowedDebugLog: DebugLogView.Log? {
+        switch debugLogAccess {
+        case .denied:
+            nil
+        case .setupLogs:
+            .setupLogs
+        case .allLogs:
+            // Until the setup is completed, the debug log can't be turned on yet
+            bootstrap.appLaunchManager.isAppSetupCompleted ? .debug : .setupLogs
+        case .inApp:
+            SceneDelegate.current?.isPresentingEnterLicense == true && SceneDelegate.current?.isAppLocked == false
+                ? .debug
+                : nil
+        }
+    }
+
+    /// A locked keychain reads as no passcode
+    private var isPasscodeSetOrUnknown: Bool {
+        bootstrap.bootstrapKeychainManager.isKeychainLocked || KKPasscodeLock.shared().isPasscodeRequired()
+    }
+
     // MARK: - License Activation Link
 
     /// Handles a license activation link (`<scheme>://license?…`)
@@ -348,6 +418,7 @@ final class RootCoordinator: Coordinator {
     @MainActor
     private func performLaunchSequence() async {
         isAwaitingProtectedData = false
+        debugLogAccess = .setupLogs
         loadingCoordinator.showLoading()
 
         bootstrap.appLaunchManager.runLaunchSetup(window: window)
@@ -400,6 +471,8 @@ final class RootCoordinator: Coordinator {
     // MARK: - Transitions
     
     private func goToOnboarding() async {
+        debugLogAccess = .setupLogs
+
         let bootstrapMDMSetup = BootstrapMDMAdapter()
 
         let remoteSecretResolver = RemoteSecretResolver(
@@ -440,6 +513,7 @@ final class RootCoordinator: Coordinator {
     }
     
     private func goToPasscode(appContainer: AppDependencyContainer) async {
+        debugLogAccess = .denied
         configureCallProvider()
 
         let passcodeCoordinator = PasscodeCoordinator(
@@ -455,6 +529,7 @@ final class RootCoordinator: Coordinator {
     /// Presents RemoteSecret fetch UI (spinner + error recovery) on the loading
     /// coordinator's navigation controller, then continues the launch sequence.
     private func handleRemoteSecretFetch() async {
+        debugLogAccess = .setupLogs
         let navigationController = loadingCoordinator.presentingNavigationViewController
         
         let viewsManager = RemoteSecretInitializeViewsManager(
@@ -501,6 +576,7 @@ final class RootCoordinator: Coordinator {
     }
 
     private func goToApp(appContainer: AppDependencyContainer) async {
+        debugLogAccess = .inApp
         configureCallProvider()
 
         // Tear down a previous AppCoordinator (e.g. after erase → onboarding → relaunch).
@@ -524,6 +600,7 @@ final class RootCoordinator: Coordinator {
         // which left the previous split view root compact-but-NOT-collapsed on launch (an empty logo screen
         // that only a real size-class transition could recover). Keep the ordering.
         appCoordinator.start()
+        bootstrap.appLaunchManager.stopAppLaunchLog()
 
         childDidFinish(loadingCoordinator)
 
@@ -553,6 +630,10 @@ final class RootCoordinator: Coordinator {
         /// due to our redaction mechanism depending on the entity manager,
         /// and the entity manager, on remote secret.
         SentryClient.shared.start()
+
+        // Checked on every launch, not only after onboarding: if the app is killed while the passcode prompt is
+        // open, the restored private chats would otherwise stay private without a passcode.
+        checkHasPrivateChats(appContainer: appContainer)
     }
 
     private func makeIntentHandler(
@@ -581,6 +662,7 @@ final class RootCoordinator: Coordinator {
     }
     
     private func showProtectedDataUnavailable() {
+        debugLogAccess = .setupLogs
         loadingCoordinator.showError(
             message: #localize("root_coordinator_protected_data_unavailable_message"),
             onRetry: { [weak self] in
@@ -606,6 +688,14 @@ final class RootCoordinator: Coordinator {
             }
         }
         
+        switch error {
+        case .databaseMigrationFailed, .appDelegateNotAvailable:
+            // DualLock is resolved by now, but the passcode is not entered yet
+            debugLogAccess = isPasscodeSetOrUnknown ? .setupLogs : .allLogs
+        case .encryptedDataDetected, .keychainError, .remoteSecretSetupFailed:
+            debugLogAccess = .setupLogs
+        }
+
         switch error {
         case .databaseMigrationFailed, .encryptedDataDetected, .keychainError, .appDelegateNotAvailable:
             loadingCoordinator.showError(
@@ -694,14 +784,13 @@ extension RootCoordinator: OnboardingCoordinatorDelegate {
             
             await goToApp(appContainer: appContainer)
 
-            checkHasPrivateChats(appContainer: appContainer)
-
             childDidFinish(coordinator)
         }
     }
 
-    /// After onboarding (e.g. restore from backup), if private chats exist but no passcode
-    /// is set, prompt the user to create one.
+    /// If private chats exist but no passcode is set (e.g. after a Safe restore), prompt the user to create one.
+    /// Declining turns all private chats into regular chats, as private chats require a passcode. Runs on every
+    /// launch into the app, so killing the app while the prompt is open does not leave the chats unprotected.
     private func checkHasPrivateChats(appContainer: AppDependencyContainer) {
         let passcodeLock = appContainer.passcodeLock
         guard !passcodeLock.isPasscodeRequired() else {
@@ -710,42 +799,47 @@ extension RootCoordinator: OnboardingCoordinatorDelegate {
 
         let entityManager = appContainer.businessInjector.entityManager
         let hasPrivateChats = entityManager.performAndWait {
-            guard let conversations = entityManager.entityFetcher.conversationEntities() else {
-                return false
-            }
-            return conversations.contains { $0.conversationCategory == .private }
+            entityManager.entityFetcher.privateConversationEntities()?.isEmpty == false
         }
 
         guard hasPrivateChats else {
             return
         }
 
-        guard let rootVC = window.rootViewController else {
+        guard var owner = window.rootViewController else {
             return
         }
+        while let presentedViewController = owner.presentedViewController {
+            owner = presentedViewController
+        }
+
+        let conversationStore = appContainer.businessInjector.conversationStore
 
         UIAlertTemplate.showAlert(
-            owner: rootVC,
+            owner: owner,
             title: #localize("privateChat_alert_title"),
             message: String.localizedStringWithFormat(
                 #localize("privateChat_setup_alert_message"),
                 TargetManager.localizedAppName
             ),
             titleOk: #localize("privateChat_code_alert_confirm"),
-            actionOk: { [weak self] _ in
-                let vc = JKLLockScreenViewController(
-                    nibName: NSStringFromClass(JKLLockScreenViewController.self),
-                    bundle: BundleUtil.frameworkBundle()
-                )
-                vc.lockScreenMode = .new
+            actionOk: { [weak self, weak owner] _ in
+                guard let self, let owner else {
+                    conversationStore.unmarkAllPrivateConversations()
+                    return
+                }
 
-                let nav = ModalNavigationController(rootViewController: vc)
-                nav.isNavigationBarHidden = true
-                nav.modalPresentationStyle = .fullScreen
-                self?.window.rootViewController?.present(nav, animated: true)
+                privateChatsPasscodeLockScreen.presentLockScreenView(
+                    viewController: owner,
+                    style: .fullScreen,
+                    unlockCancelled: {
+                        conversationStore.unmarkAllPrivateConversations()
+                    }
+                )
             },
-            titleCancel: nil,
-            actionCancel: { _ in }
+            actionCancel: { _ in
+                conversationStore.unmarkAllPrivateConversations()
+            }
         )
     }
 }

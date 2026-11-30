@@ -38,6 +38,13 @@ public enum LogManager {
     private static var libthreemaLogDispatcherInitialized = false
     private static let libthreemaLogDispatcher = LibthreemaLogDispatcher()
 
+    /// Written without turning on the debug log
+    private static let setupLogDestinations: [Destination] = [
+        .appLaunchFileLog,
+        .appSetupStepsFileLog,
+        .safeRestoreFileLog,
+    ]
+
     private static let logZipFileName = "debug_log.zip"
     private static let logExportStagingDirectoryName = "debug_log_export"
 
@@ -137,16 +144,41 @@ public enum LogManager {
         }
     }
 
-    public static func zipDebugLog() -> URL? {
-        guard getLoggerOutputSize(for: .debugDirectoryLog) > 0,
-              let debugLogDir = url(for: .debugDirectoryLog),
-              let fileUtility
-        else {
+    /// Total size of the setup logs, see `zipDebugLog(includeDebugLog:)`
+    public static var setupLogsSize: Int64 {
+        setupLogDestinations.reduce(0) { $0 + getLoggerOutputSize(for: $1) }
+    }
+
+    /// Clears the setup logs, see `zipDebugLog(includeDebugLog:)`. A logger still writing to one keeps writing.
+    public static func clearSetupLogs() {
+        for destination in setupLogDestinations {
+            clearLoggerOutput(for: destination)
+        }
+    }
+
+    /// Zips the setup logs (app launch, setup steps, Threema Safe restore) and the debug log
+    ///
+    /// - Parameter includeDebugLog: `false` where the passcode or DualLock might protect the debug log. The setup logs
+    ///   are in the documents directory, which Finder file sharing exposes anyway.
+    /// - Returns: `nil` if there is no log to zip
+    public static func zipDebugLog(includeDebugLog: Bool = true) -> URL? {
+        guard let fileUtility else {
             return nil
         }
 
         // Drain pending writes so the export contains everything logged up to now.
         DDLog.flushLog()
+
+        let debugLogDir = includeDebugLog && getLoggerOutputSize(for: .debugDirectoryLog) > 0
+            ? url(for: .debugDirectoryLog)
+            : nil
+        let setupLogs = setupLogDestinations
+            .filter { getLoggerOutputSize(for: $0) > 0 }
+            .compactMap { url(for: $0) }
+
+        guard debugLogDir != nil || !setupLogs.isEmpty else {
+            return nil
+        }
 
         let stagingURL = fileUtility.appTemporaryDirectory
             .appendingPathComponent(logExportStagingDirectoryName, isDirectory: true)
@@ -155,15 +187,23 @@ public enum LogManager {
         fileUtility.deleteIfExists(at: stagingURL)
         try? fileUtility.delete(at: zipURL)
 
+        defer { fileUtility.deleteIfExists(at: stagingURL) }
+
         do {
-            try fileUtility.copy(from: debugLogDir, to: stagingURL)
+            if let debugLogDir {
+                try fileUtility.copy(from: debugLogDir, to: stagingURL)
+            }
+            else {
+                try fileUtility.mkDir(at: stagingURL, withIntermediateDirectories: true, attributes: nil)
+            }
+            for setupLog in setupLogs {
+                try fileUtility.copy(from: setupLog, to: stagingURL.appendingPathComponent(setupLog.lastPathComponent))
+            }
         }
         catch {
             DDLogError("Failed to copy debug log for export: \(error)")
             return nil
         }
-
-        defer { fileUtility.deleteIfExists(at: stagingURL) }
 
         guard SSZipArchive.createZipFile(atPath: zipURL.path, withContentsOfDirectory: stagingURL.path) else {
             DDLogError("Failed to zip debug log")

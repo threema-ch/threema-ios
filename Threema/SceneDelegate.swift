@@ -108,6 +108,29 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         options connectionOptions: UIScene.ConnectionOptions
     ) {
         DDLogNotice(#function)
+        
+        // We support screen mirroring or extended desktop with supported iPads
+        //
+        // Because we register our scene in code, in iOS 26 and before a scene with
+        // `windowExternalDisplayNonInteractive` is created as soon as an external screen is attached (unless we're
+        // running on an iPad with extended desktop where the window has the `windowApplication` role and can be
+        // moved to the external screen). This also happens when the device is locked and the app is open before
+        // locking. As we don't support other roles than `windowApplication` we don't configure any window for it. In
+        // the case of `windowExternalDisplayNonInteractive` this means the screen is mirrored.
+        //
+        // Starting with iOS 27 a scene with `windowExternalDisplayNonInteractive` is not created anymore unless an
+        // explicit `UISceneAccessory` is registered with a view controller
+        guard session.role == .windowApplication else {
+            
+            DDLogNotice("Unsupported scene role: \(session.role)")
+            
+            if #available(iOS 27.0, *) {
+                // This should never be called on iOS 27 and later. See comment above for details
+                assertionFailure()
+            }
+            
+            return
+        }
 
         // UIKit might reconnect a persisted scene session without asking the app delegate for a configuration again
         // (see `configurationForConnecting` above). If the app ran normally before on this device, the persisted

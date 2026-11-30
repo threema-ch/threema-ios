@@ -23,6 +23,7 @@ public final class BackupFilesManager {
             DatabaseManager.databaseOldVersionPath,
             PendingUserNotificationManager.processedUserNotificationsFileName,
             SQLDHSessionStore.databaseName,
+            LogManager.Destination.appLaunchFileLog.rawValue,
             LogManager.Destination.appSetupStepsFileLog.rawValue,
             LogManager.Destination.debugDirectoryLog.rawValue,
             LogManager.Destination.safeRestoreFileLog.rawValue,

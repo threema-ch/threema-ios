@@ -105,7 +105,6 @@ public final class HTTPClient: NSObject {
         let request = urlRequest(for: url, httpMethod: .delete, authorization: authorization)
         let task = urlSessionManager.storedSession(for: self, createAsBackgroundSession: false)
             .dataTask(with: request) { data, response, error in
-                self.recoveryOnPremIsNeeded(error)
                 completionHandler(data, response, error)
             }
         task.resume()
@@ -128,7 +127,6 @@ public final class HTTPClient: NSObject {
 
         let task = urlSessionManager.storedSession(for: self, createAsBackgroundSession: false)
             .dataTask(with: request) { data, response, error in
-                self.recoveryOnPremIsNeeded(error)
                 completionHandler(data, response, error)
             }
         task.resume()
@@ -145,14 +143,8 @@ public final class HTTPClient: NSObject {
             request.setValue(oppfAppIdentifier, forHTTPHeaderField: "X-App-Identifier")
         }
         
-        do {
-            return try await urlSessionManager.storedSession(for: self, createAsBackgroundSession: false)
-                .data(for: request)
-        }
-        catch {
-            recoveryOnPremIsNeeded(error)
-            throw error
-        }
+        return try await urlSessionManager.storedSession(for: self, createAsBackgroundSession: false)
+            .data(for: request)
     }
     
     #if DEBUG
@@ -171,14 +163,8 @@ public final class HTTPClient: NSObject {
         let request = urlRequest(for: url, httpMethod: .post, authorization: authorization)
 
         // It's just important that there was no error here
-        do {
-            _ = try await urlSessionManager.storedSession(for: nil, createAsBackgroundSession: false)
-                .data(for: request, delegate: self)
-        }
-        catch {
-            recoveryOnPremIsNeeded(error)
-            throw error
-        }
+        _ = try await urlSessionManager.storedSession(for: nil, createAsBackgroundSession: false)
+            .data(for: request, delegate: self)
     }
 
     // MARK: - Upload
@@ -199,7 +185,6 @@ public final class HTTPClient: NSObject {
                 with: request,
                 from: data
             ) { data, response, error in
-                self.recoveryOnPremIsNeeded(error)
                 completionHandler(data, response, error)
             }
         task.resume()
@@ -220,7 +205,6 @@ public final class HTTPClient: NSObject {
             with: request,
             from: data
         ) { data, response, error in
-            self.recoveryOnPremIsNeeded(error)
             completionHandler(data, response, error)
         }
         task.resume()
@@ -271,7 +255,6 @@ public final class HTTPClient: NSObject {
             with: request,
             from: data
         ) { data, response, error in
-            self.recoveryOnPremIsNeeded(error)
             completionHandler(task, data, response, error)
         }
         task.taskDescription = taskDescription
@@ -299,14 +282,6 @@ public final class HTTPClient: NSObject {
         }
         
         return request
-    }
-
-    private func recoveryOnPremIsNeeded(_ error: Error?) {
-        guard let nsError = error as? NSError, nsError.code == NSURLErrorCancelled else {
-            return
-        }
-
-        ServerInfoProviderFactory.recoveryOnPrem()
     }
 
     /// Invalidates and cancels session for a given delegate
@@ -362,6 +337,11 @@ extension HTTPClient: URLSessionTaskDelegate {
             // took down the Notification Extension (and app) on any handling error, affecting every request
             // regardless of remote secret.
             DDLogError("SSLHelper could not handle challenge, cancelling connection. Error: \(error)")
+            // TrustKit couldn't be set up, e.g. the stored OPPF can't be read (bad signature or untrusted signature
+            // key), thus no request is possible anymore. The fallback OPPF is downloaded without pinning.
+            if !(error is SSLCAHelperError) {
+                ServerInfoProviderFactory.recoveryOnPrem()
+            }
             return (.cancelAuthenticationChallenge, nil)
         }
     }
@@ -385,18 +365,12 @@ extension HTTPClient: RemoteSecretHTTPClientProtocol {
     public func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let session = urlSessionManager.storedSession(for: nil, createAsBackgroundSession: true)
 
-        do {
-            let (data, urlResponse) = try await session.data(for: request, delegate: self)
+        let (data, urlResponse) = try await session.data(for: request, delegate: self)
 
-            guard let httpURLResponse = urlResponse as? HTTPURLResponse else {
-                throw RemoteSecretHTTPClientProtocolError.invalidResponse
-            }
+        guard let httpURLResponse = urlResponse as? HTTPURLResponse else {
+            throw RemoteSecretHTTPClientProtocolError.invalidResponse
+        }
 
-            return (data, httpURLResponse)
-        }
-        catch {
-            recoveryOnPremIsNeeded(error)
-            throw error
-        }
+        return (data, httpURLResponse)
     }
 }

@@ -124,10 +124,6 @@
     
     // Check for client-side error (e.g. no connection to server)
     if (error != nil) {
-        if ([error code] == NSURLErrorCancelled) {
-            [ServerInfoProviderFactory recoveryOnPrem];
-        }
-
         onError(error);
         return;
     }

@@ -10,6 +10,7 @@ struct RemoteSecretFetchView: View {
         }
         .multilineTextAlignment(.center)
         .padding()
+        .debugLogAccessibilityAction()
     }
 }
 

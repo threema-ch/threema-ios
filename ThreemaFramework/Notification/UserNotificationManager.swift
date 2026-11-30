@@ -60,7 +60,6 @@ public final class UserNotificationManager: UserNotificationManagerProtocol {
     ///            notification is handled otherwise
     public func userNotificationContent(_ pendingUserNotification: PendingUserNotification)
         -> UserNotificationContent? {
-        
         // We run some Pre-Checks, regardless of state
         guard shouldShowPush(for: pendingUserNotification) else {
             return nil

@@ -20,6 +20,7 @@ public final class ServerInfoProviderFactory: NSObject {
             return
         }
 
+        DDLogNotice("OnPrem enter recovery mode")
         Task {
             do {
                 try await ServerInfoProviderFactory.makeServerInfoProvider().doRecovery()

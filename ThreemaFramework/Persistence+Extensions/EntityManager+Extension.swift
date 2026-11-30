@@ -41,20 +41,29 @@ extension EntityManager {
             conversation = newConversation
         }
 
-        // Check if the contact still needs to be hidden
-        if !keepContactHidden,
-           contactEntity.isHidden {
-            contactEntity.isHidden = false
-
-            let mediatorSyncableContacts = MediatorSyncableContacts()
-            mediatorSyncableContacts.updateAcquaintanceLevel(
-                identity: contactEntity.identity,
-                value: NSNumber(integerLiteral: ContactAcquaintanceLevel.direct.rawValue)
-            )
-            mediatorSyncableContacts.syncAsync()
+        // A plain lookup must not make a hidden contact visible: a hidden group member has a 1:1 conversation as
+        // soon as a forward security status message is posted
+        if createIfNotExisting, !keepContactHidden {
+            makeContactVisible(contactEntity)
         }
 
         return conversation
+    }
+
+    /// Marks a hidden contact as a direct contact and syncs the acquaintance level
+    @objc func makeContactVisible(_ contactEntity: ContactEntity) {
+        guard contactEntity.isHidden else {
+            return
+        }
+
+        contactEntity.isHidden = false
+
+        let mediatorSyncableContacts = MediatorSyncableContacts()
+        mediatorSyncableContacts.updateAcquaintanceLevel(
+            identity: contactEntity.identity,
+            value: NSNumber(integerLiteral: ContactAcquaintanceLevel.direct.rawValue)
+        )
+        mediatorSyncableContacts.syncAsync()
     }
 
     public func conversation(for identity: String, createIfNotExisting: Bool) -> ConversationEntity? {
@@ -869,19 +878,6 @@ extension EntityManager {
         }
         else if message.fromIdentity != myIdentity {
             conversation = fetcher.conversationEntity(for: message.fromIdentity)
-        }
-
-        // Check if the contact still needs to be hidden
-        if let contactEntity = conversation?.contact,
-           contactEntity.isHidden {
-            contactEntity.isHidden = false
-
-            let mediatorSyncableContacts = MediatorSyncableContacts()
-            mediatorSyncableContacts.updateAcquaintanceLevel(
-                identity: contactEntity.identity,
-                value: NSNumber(integerLiteral: ContactAcquaintanceLevel.direct.rawValue)
-            )
-            mediatorSyncableContacts.syncAsync()
         }
 
         return conversation

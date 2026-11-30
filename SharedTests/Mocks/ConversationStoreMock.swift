@@ -21,6 +21,10 @@ final class ConversationStoreMock: NSObject, ConversationStoreProtocol, Conversa
         // no-op
     }
 
+    func unmarkAllPrivateConversations() {
+        // no-op
+    }
+
     func archive(_ conversation: ConversationEntity) {
         // no-op
     }

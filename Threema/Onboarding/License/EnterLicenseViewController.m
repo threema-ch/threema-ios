@@ -59,6 +59,10 @@
     _logoImageView.image = [Colors threemaLogo];
     _logoImageView.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     _logoImageView.contentMode = UIViewContentModeScaleAspectFit;
+
+    UIAccessibilityCustomAction *debugLogAction = [DebugLogAccessibilityAction make];
+    _descriptionLabel.accessibilityCustomActions = @[debugLogAction];
+    _feedbackLabel.accessibilityCustomActions = @[debugLogAction];
     
     if (TargetManagerObjC.isOnPrem) {
         _descriptionLabel.text = [NSString stringWithFormat:[BundleUtil localizedStringForKey:@"enter_license_onprem_description"], TargetManagerObjC.appName];

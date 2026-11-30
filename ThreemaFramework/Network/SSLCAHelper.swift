@@ -75,6 +75,8 @@ final class SSLCAHelper: NSObject, SSLCAHelperProtocol {
                 case .performDefaultHandling:
                     challenge.sender?.performDefaultHandling?(for: challenge)
                 case .cancelAuthenticationChallenge:
+                    DDLogError("Pinning validation of domain \(challenge.protectionSpace.host) failed")
+                    ServerInfoProviderFactory.recoveryOnPrem()
                     challenge.sender?.cancel(challenge)
                 case .rejectProtectionSpace:
                     challenge.sender?.rejectProtectionSpaceAndContinue?(with: challenge)

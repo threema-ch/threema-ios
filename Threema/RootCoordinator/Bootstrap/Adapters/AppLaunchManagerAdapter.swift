@@ -22,7 +22,11 @@ protocol AppLaunchManagerProtocol: AnyObject {
     /// theme setup, notification setup, etc.
     /// - Parameter window: The window to configure themes for
     func runLaunchSetup(window: UIWindow)
-    
+
+    /// Stops writing the app launch log once the app is shown, so the log (readable via Finder file sharing) covers
+    /// the launch and the onboarding but not the use of the app
+    func stopAppLaunchLog()
+
     /// Runs the post-onboarding setup steps after identity creation/restoration.
     func runPostOnboardingSetup() async throws
 }
@@ -114,6 +118,10 @@ final class AppLaunchManagerAdapter: AppLaunchManagerProtocol {
 
         LogManager.clearLoggerOutput(for: .appLaunchFileLog)
         LogManager.addLogger(for: .appLaunchFileLog)
+    }
+
+    func stopAppLaunchLog() {
+        LogManager.removeLogger(for: .appLaunchFileLog)
     }
     
     // MARK: - Post-Onboarding Setup

@@ -173,7 +173,8 @@ final class AppCoordinator: NSObject, Coordinator {
                     )
                 }
             },
-            isPasscodeRequired: self.isPasscodeRequired
+            isPasscodeRequired: self.isPasscodeRequired,
+            conversationStore: businessInjector.conversationStore
         )
         return coordinator
     }()

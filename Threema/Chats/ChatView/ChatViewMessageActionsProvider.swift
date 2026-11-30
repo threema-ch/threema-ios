@@ -399,12 +399,8 @@ enum ChatViewMessageActionsProvider {
                 }
             }
             // Show
-
-            if view.parentViewController?.traitCollection.horizontalSizeClass == .regular {
-                activityVC.modalPresentationStyle = .automatic
-                activityVC.popoverPresentationController?.sourceRect = view.bounds
-                activityVC.popoverPresentationController?.sourceView = view
-            }
+            activityVC.popoverPresentationController?.sourceRect = view.bounds
+            activityVC.popoverPresentationController?.sourceView = view
 
             view.parentViewController?.present(activityVC, animated: true)
         }

@@ -833,7 +833,10 @@ extension ChatTextView: UITextViewDelegate {
             setNeedsDisplay()
             return
         }
-        
+
+        // Updated before calling the delegate, which reads it to decide on the typing indicator
+        isEditing = !isEmpty
+
         if let delegate = chatTextViewDelegate, let chatTextView = textView as? ChatTextView {
             delegate.chatTextViewDidChange(chatTextView)
         }
@@ -870,8 +873,6 @@ extension ChatTextView: UITextViewDelegate {
         updatePlaceholder()
         resizeTextView()
         setNeedsDisplay()
-        
-        isEditing = !isEmpty
     }
     
     public func textViewDidBeginEditing(_ textView: UITextView) {

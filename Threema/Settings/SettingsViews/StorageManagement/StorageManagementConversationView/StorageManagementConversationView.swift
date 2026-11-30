@@ -101,16 +101,16 @@ struct StorageManagementConversationView: View {
             .groupBoxStyle(.storageManagement)
         }
         
-        SectionView(amount: $model.totalMessagesCount, section: .messages) {
-            showActionSheet(.messages)
+        SectionView(amount: $model.totalMessagesCount, section: .messages) { sourceView in
+            showActionSheet(.messages, from: sourceView)
         }
         
         SectionView(
             amount: $model.totalMediaCount,
             section: .files,
             headerTapAction: model.isSingleConversation ? nil : { showMediaCountsByEntity = true }
-        ) {
-            showActionSheet(.files)
+        ) { sourceView in
+            showActionSheet(.files, from: sourceView)
         }
         .padding(.bottom, 8)
         .alert(Text(verbatim: "Media Message Entities"), isPresented: $showMediaCountsByEntity) {
@@ -152,7 +152,7 @@ struct StorageManagementConversationView: View {
         }
     }
     
-    private func showActionSheet(_ type: ActionSheetType) {
+    private func showActionSheet(_ type: ActionSheetType, from sourceView: UIView?) {
         guard
             let topVC = SharedAppProvider.currentTopViewController,
             let view = topVC.view
@@ -199,10 +199,7 @@ struct StorageManagementConversationView: View {
                 )
             }
             $0.addAction(UIAlertAction(title: #localize("cancel"), style: .cancel))
-            if topVC.traitCollection.horizontalSizeClass == .regular {
-                $0.popoverPresentationController?.sourceRect = view.bounds
-                $0.popoverPresentationController?.sourceView = view
-            }
+            $0.popoverPresentationController?.anchor(to: sourceView, orCenterOf: view)
         }
         topVC.present(actionSheet, animated: true)
     }

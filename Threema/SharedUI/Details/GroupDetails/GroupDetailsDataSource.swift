@@ -671,7 +671,7 @@ extension GroupDetailsDataSource {
                         }
                         
                         exporter.updateWithMedia(to: includeMedia)
-                        exporter.exportConversation()
+                        exporter.exportConversation(from: view)
                     }
                 }
                 

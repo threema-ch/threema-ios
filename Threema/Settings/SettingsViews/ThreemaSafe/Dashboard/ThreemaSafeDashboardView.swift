@@ -70,18 +70,6 @@ struct ThreemaSafeDashboardView: View {
                     dismissButton: .default(Text(alert.dismissTitle))
                 )
             }
-            .confirmationDialog(
-                model.turnOffActionTitle,
-                isPresented: $model.showsConfirmationDialog,
-                titleVisibility: .visible,
-                actions: {
-                    Button(model.deactivateActionTitle, role: .destructive) {
-                        model.deactivateActionConfirmed()
-                    }
-                }, message: {
-                    Text(model.confirmationMessage)
-                }
-            )
         }
 
         struct ServerSection: View {
@@ -204,7 +192,7 @@ struct ThreemaSafeDashboardView: View {
         }
 
         struct ActionsSection: View {
-            let model: ThreemaSafeDashboardViewModel
+            @Bindable var model: ThreemaSafeDashboardViewModel
 
             var body: some View {
                 Section {
@@ -231,6 +219,18 @@ struct ThreemaSafeDashboardView: View {
                         Text(model.deactivateButtonTitle)
                     }
                     .disabled(model.isDeactivationDisabled)
+                    .confirmationDialog(
+                        model.turnOffActionTitle,
+                        isPresented: $model.showsConfirmationDialog,
+                        titleVisibility: .visible,
+                        actions: {
+                            Button(model.deactivateActionTitle, role: .destructive) {
+                                model.deactivateActionConfirmed()
+                            }
+                        }, message: {
+                            Text(model.confirmationMessage)
+                        }
+                    )
                 } footer: {
                     if model.isDeactivationDisabled {
                         Text(model.deactivateSectionFooter)

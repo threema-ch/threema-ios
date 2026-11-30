@@ -24,6 +24,7 @@ final class ConversationExporter: NSObject {
     private var withMedia: Bool
     private var cancelled = false
     private weak var viewController: UIViewController?
+    private weak var sourceView: UIView?
     private var emailSubject = ""
     private var timeString: String?
     private var zipFileContainer: ZipFileContainer?
@@ -78,7 +79,9 @@ final class ConversationExporter: NSObject {
     }
     
     /// Exports a conversation
-    func exportConversation() {
+    /// - Parameter sourceView: Element the share sheet points at in a popover
+    func exportConversation(from sourceView: UIView?) {
+        self.sourceView = sourceView
         emailSubject = String.localizedStringWithFormat(
             #localize("conversation_log_subject"),
             TargetManager.appName,
@@ -601,11 +604,8 @@ extension ConversationExporter {
         let item = UIActivityHelperFactory.makeItemSource(type: .zipFile(url: zipURL, subject: emailSubject))
         let activityViewController = UIActivityViewController(activityItems: [item], applicationActivities: nil)
 
-        if let topViewController = MainActor.assumeIsolated({ SharedAppProvider.keyWindow?.rootViewController }),
-           topViewController.traitCollection.horizontalSizeClass == .regular {
-            let rect = viewController!.view.convert(viewController!.view.frame, to: viewController!.view)
-            activityViewController.popoverPresentationController?.sourceRect = rect
-            activityViewController.popoverPresentationController?.sourceView = viewController!.view
+        if let fallbackView = viewController?.view {
+            activityViewController.popoverPresentationController?.anchor(to: sourceView, orCenterOf: fallbackView)
         }
         
         let defaults = AppGroup.userDefaults()

@@ -13,7 +13,7 @@ struct RevokeView: View {
     @State private var enteredText = ""
     
     // Workaround: TextField has the wrong color
-    @State private var textFieldColor: Color = .white
+    @State private var textFieldColor: Color = .primary
     
     var body: some View {
         GeometryReader { proxy in
@@ -57,12 +57,23 @@ struct RevokeView: View {
                                 text: $enteredText
                             )
                             .foregroundStyle(textFieldColor)
-                            .textFieldStyle(.roundedBorder)
+                            .apply {
+                                if #available(iOS 26.0, *) {
+                                    $0
+                                        .textFieldStyle(.plain)
+                                        .padding(.horizontal)
+                                        .padding(.vertical, 12)
+                                        .background(Color(.systemBackground), in: Capsule())
+                                }
+                                else {
+                                    $0.textFieldStyle(.roundedBorder)
+                                }
+                            }
                             .textCase(.uppercase)
                             .textInputAutocapitalization(.characters)
                             .onChange(of: enteredText) {
                                 // Workaround: TextField has the wrong color
-                                textFieldColor = .white
+                                textFieldColor = .primary
                                 textIsSameAsID = enteredText == identity
                             }
                         }
@@ -85,7 +96,7 @@ struct RevokeView: View {
                                 #localize("my_profile_delete_info_revoke"),
                                 TargetManager.localizedAppName
                             ))
-                            .foregroundColor(textIsSameAsID ? .red : .white)
+                            .foregroundColor(textIsSameAsID ? .red : .primary)
                         } icon: {
                             Image(systemName: "exclamationmark.triangle.fill")
                                 .foregroundStyle(
@@ -127,6 +138,7 @@ struct RevokeView: View {
                 .frame(maxHeight: .infinity)
                 .frame(minHeight: proxy.size.height)
             }
+            .scrollBounceBehavior(.basedOnSize)
         }
         .opacity(tabSelection != 2 || successViewType == .revoke ? 1.0 : 0.0)
         .onTapGesture {

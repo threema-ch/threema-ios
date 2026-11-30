@@ -30,6 +30,20 @@ extension PasscodeRouterProtocol {
             didDismissAfterSuccess: onSuccess
         )
     }
+
+    /// Present the lock screen even if no passcode is set, in which case it asks to create one
+    func requirePasscode(
+        style: UIModalPresentationStyle = .automatic,
+        onCancel: @escaping () -> Void = { },
+        onSuccess: @escaping () -> Void
+    ) {
+        lockScreen.presentLockScreenView(
+            viewController: rootViewController(),
+            style: style,
+            unlockCancelled: onCancel,
+            didDismissAfterSuccess: onSuccess
+        )
+    }
 }
 
 final class PasscodeRouter: PasscodeRouterProtocol {

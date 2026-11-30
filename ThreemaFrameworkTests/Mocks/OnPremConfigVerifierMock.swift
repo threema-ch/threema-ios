@@ -3,9 +3,16 @@ import Foundation
 
 final class OnPremConfigVerifierMock: OnPremConfigVerifierProtocol {
     private(set) var verifyCalls = [String]()
+    private(set) var checkExpirationCalls = [Bool]()
+    var verifyError: Error?
 
-    func verify(oppfData: String) throws -> OnPremConfig {
+    func verify(oppfData: String, checkExpiration: Bool) throws -> OnPremConfig {
         verifyCalls.append(oppfData)
+        checkExpirationCalls.append(checkExpiration)
+
+        if let verifyError {
+            throw verifyError
+        }
 
         return OnPremConfig(
             version: "1.0",

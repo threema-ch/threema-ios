@@ -816,10 +816,11 @@ final class ChatBarView: UIView {
             }
         )
 
+        let shouldBeTyping = chatTextView.isEditing && !chatTextView.isEmpty
         DDLogVerbose(
-            "Should change \(isTyping != chatTextView.isEditing) isTyping \(isTyping) chatTextView.isEditing \(chatTextView.isEditing)"
+            "[TypingIndicator] Should change \(isTyping != shouldBeTyping) (isTyping \(isTyping), chatTextView.isEditing \(chatTextView.isEditing), chatTextView.isEmpty \(chatTextView.isEmpty))"
         )
-        guard isTyping != chatTextView.isEditing else {
+        guard isTyping != shouldBeTyping else {
             return
         }
 

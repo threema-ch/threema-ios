@@ -36,11 +36,9 @@ struct RemoteSecretActivateDeactivateView: View {
                 .padding(.bottom, 8)
                 
                 NavigationLink(
-                    destination: DarkModeUIViewControllerRepresentable(
-                        rootView: DeleteRevokeView {
-                            dismiss()
-                        }
-                    ),
+                    destination: DeleteRevokeView {
+                        dismiss()
+                    },
                     isActive: $navigate
                 ) {
                     EmptyView()

@@ -1,4 +1,5 @@
 import SwiftUI
+import ThreemaFramework
 import ThreemaMacros
 
 struct LoadingView: View {
@@ -12,12 +13,13 @@ struct LoadingView: View {
             
             VStack(spacing: 40) {
                 Spacer()
-                
+
                 stateContent
-                
+
                 Spacer()
             }
             .padding(.horizontal, 24)
+            .debugLogAccessibilityAction()
         }
     }
     

@@ -13,6 +13,14 @@ final class ConversationListCoordinator: NSObject, Coordinator, ChatViewControll
         case archivedConversationList
     }
 
+    /// The passcode prompt shown before a private chat opens
+    private enum PasscodePrompt {
+        /// Unlock with the existing passcode; passes right away if none is set
+        case authentication
+        /// Create a passcode, as none is set
+        case creation
+    }
+
     // MARK: - Coordinator
 
     var childCoordinators = [any Coordinator]()
@@ -50,6 +58,7 @@ final class ConversationListCoordinator: NSObject, Coordinator, ChatViewControll
         ShowConversationInformation?
     ) -> UIViewController?
     private let isPasscodeRequired: () -> Bool
+    private let conversationStore: any ConversationStoreProtocol
     private lazy var passcodeRouter: any PasscodeRouterProtocol = PasscodeRouter(
         lockScreen: LockScreen(isLockScreenController: false),
         isPasscodeRequired: { [weak self] in
@@ -114,11 +123,13 @@ final class ConversationListCoordinator: NSObject, Coordinator, ChatViewControll
             InternalDestination,
             ShowConversationInformation?
         ) -> UIViewController?,
-        isPasscodeRequired: @autoclosure @escaping () -> Bool
+        isPasscodeRequired: @autoclosure @escaping () -> Bool,
+        conversationStore: any ConversationStoreProtocol
     ) {
         self.conversationListViewControllerFactory = conversationListViewControllerFactory
         self.viewControllerForDestination = viewControllerForDestination
         self.isPasscodeRequired = isPasscodeRequired
+        self.conversationStore = conversationStore
         super.init()
 
         // The split view hides the tab bar from the primary column's callbacks, then forwards them here.
@@ -208,25 +219,44 @@ final class ConversationListCoordinator: NSObject, Coordinator, ChatViewControll
     // MARK: - Private chats
 
     private func showPrivateChat(target: [InternalDestination]) {
-        /// If we restored from safe and no password is set, we inform the user that he needs to set one and present
-        /// them the set password screen
-        if isPasscodeRequired() == false {
-            UIAlertTemplate.showAlert(
-                owner: rootNavigationController,
-                title: #localize("privateChat_alert_title"),
-                message: String.localizedStringWithFormat(
-                    #localize("privateChat_setup_alert_message"),
-                    TargetManager.localizedAppName
-                ),
-                titleOk: #localize("privateChat_code_alert_confirm"),
-                actionOk: { [weak self] _ in
-                    self?.authenticateThenShow(target)
-                }
-            )
+        guard isPasscodeRequired() else {
+            createPasscodeThenShow(target)
+            return
         }
-        else {
-            authenticateThenShow(target)
-        }
+        authenticateThenShow(target)
+    }
+
+    /// Private chats without a passcode exist after a Safe restore. They open only after a passcode is created;
+    /// declining turns all of them into regular chats, as private chats require a passcode.
+    private func createPasscodeThenShow(_ target: [InternalDestination]) {
+        UIAlertTemplate.showAlert(
+            owner: rootNavigationController,
+            title: #localize("privateChat_alert_title"),
+            message: String.localizedStringWithFormat(
+                #localize("privateChat_setup_alert_message"),
+                TargetManager.localizedAppName
+            ),
+            titleOk: #localize("privateChat_code_alert_confirm"),
+            actionOk: { [weak self] _ in
+                self?.presentPasscodePrompt(
+                    .creation,
+                    onCancel: { [weak self] in
+                        self?.unmarkAllPrivateConversations()
+                    },
+                    onSuccess: { [weak self] in
+                        self?.setPath(target, animated: true)
+                    }
+                )
+            },
+            actionCancel: { [weak self] _ in
+                self?.unmarkAllPrivateConversations()
+            }
+        )
+    }
+
+    private func unmarkAllPrivateConversations() {
+        conversationStore.unmarkAllPrivateConversations()
+        clearSelectionHighlight()
     }
 
     /// Guard-then-mutate: the path only changes after authentication succeeded,
@@ -235,10 +265,7 @@ final class ConversationListCoordinator: NSObject, Coordinator, ChatViewControll
         requireAuthentication(
             onCancel: { [weak self] in
                 // The path never changed — just clear the row highlight from the tap.
-                self?.conversationListViewController.removeSelectedConversation()
-                self?.conversationListViewController.setSelection(for: nil)
-                self?.archivedListViewController?.removeSelectedConversation()
-                self?.archivedListViewController?.setSelection(for: nil)
+                self?.clearSelectionHighlight()
             },
             onSuccess: { [weak self] in
                 self?.setPath(target, animated: true)
@@ -246,29 +273,56 @@ final class ConversationListCoordinator: NSObject, Coordinator, ChatViewControll
         )
     }
 
+    private func clearSelectionHighlight() {
+        conversationListViewController.removeSelectedConversation()
+        conversationListViewController.setSelection(for: nil)
+        archivedListViewController?.removeSelectedConversation()
+        archivedListViewController?.setSelection(for: nil)
+    }
+
+    private func requireAuthentication(
+        onCancel: @escaping () -> Void,
+        onSuccess: @escaping () -> Void
+    ) {
+        presentPasscodePrompt(.authentication, onCancel: onCancel, onSuccess: onSuccess)
+    }
+
     /// Presents the passcode prompt in the current context and records it as
     /// `openPasscodePrompt` until it is answered.
-    private func requireAuthentication(
+    private func presentPasscodePrompt(
+        _ prompt: PasscodePrompt,
         onCancel: @escaping () -> Void,
         onSuccess: @escaping () -> Void
     ) {
         openPasscodePrompt = (
             presenter: passcodeRouter.rootViewController(),
             request: { [weak self] in
-                self?.requireAuthentication(onCancel: onCancel, onSuccess: onSuccess)
+                self?.presentPasscodePrompt(prompt, onCancel: onCancel, onSuccess: onSuccess)
             }
         )
-        passcodeRouter.requireAuthenticationIfNeeded(
-            style: .currentContext,
-            onCancel: { [weak self] in
-                self?.openPasscodePrompt = nil
-                onCancel()
-            },
-            onSuccess: { [weak self] in
-                self?.openPasscodePrompt = nil
-                onSuccess()
-            }
-        )
+        let answeredCancel = { [weak self] in
+            self?.openPasscodePrompt = nil
+            onCancel()
+        }
+        let answeredSuccess = { [weak self] in
+            self?.openPasscodePrompt = nil
+            onSuccess()
+        }
+
+        switch prompt {
+        case .authentication:
+            passcodeRouter.requireAuthenticationIfNeeded(
+                style: .currentContext,
+                onCancel: answeredCancel,
+                onSuccess: answeredSuccess
+            )
+        case .creation:
+            passcodeRouter.requirePasscode(
+                style: .currentContext,
+                onCancel: answeredCancel,
+                onSuccess: answeredSuccess
+            )
+        }
     }
 
     /// Asks again on the current presenter if the open prompt was presented

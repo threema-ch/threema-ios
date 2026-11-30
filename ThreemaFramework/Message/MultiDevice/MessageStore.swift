@@ -1555,6 +1555,14 @@ final class MessageStore: MessageStoreProtocol {
                 )
             }
         }
+        else if !(message is AbstractGroupMessage),
+                let contactEntity = result.conversation?.contact,
+                message.canCreateConversation() {
+            // The conversation of a hidden group member exists as soon as a forward security status message is posted
+            frameworkInjector.entityManager.performAndWait {
+                self.frameworkInjector.entityManager.makeContactVisible(contactEntity)
+            }
+        }
         guard let conversation = result.conversation else {
             throw MediatorReflectedProcessorError.conversationNotFound(message: message.loggingDescription)
         }

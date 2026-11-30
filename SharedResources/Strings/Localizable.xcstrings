@@ -69202,6 +69202,57 @@
         }
       }
     },
+    "enter_license_onprem_config_invalid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ungültige Konfiguration. Melden Sie sich bei Ihrem %@-Administrator."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid configuration. Please contact your %@ administrator."
+          }
+        }
+      }
+    },
+    "enter_license_onprem_config_unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Konfiguration konnte nicht vom Server geladen werden. Versuchen Sie es später erneut oder melden Sie sich bei Ihrem %@-Administrator."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The configuration could not be loaded from the server. Please try again later or contact your %@ administrator."
+          }
+        }
+      }
+    },
+    "enter_license_onprem_credentials_invalid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ungültige Anmeldedaten. Melden Sie sich bei Ihrem %@-Administrator."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wrong credentials. Please contact your %@ administrator."
+          }
+        }
+      }
+    },
     "enter_license_onprem_description" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -69321,359 +69372,19 @@
         }
       }
     },
-    "enter_license_onprem_error_config" : {
+    "enter_license_onprem_version_unsupported" : {
       "extractionState" : "manual",
       "localizations" : {
-        "bg" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Невалидна настройка, Моля, свържете се с Вашия %@ администратор. (Код: %d)"
-          }
-        },
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neplatná konfigurace. Kontaktujte svého správce %@. (Kód: %d)"
-          }
-        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ungültige Konfiguration. Melden Sie sich bei Ihrem %@-Administrator. (Code: %d)"
+            "value" : "Nicht unterstützte Version. Melden Sie sich bei Ihrem %@-Administrator."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Invalid configuration. Please contact your %@ administrator. (Code: %d)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configuración no válida. Póngase en contacto con su administrador de %@. (Código: %d)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configuration non valide. Veuillez contacter votre administrateur %@. (Code : %d)"
-          }
-        },
-        "gsw-CH" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ungültigi Konfiguration. Mälded Sie sich bi Ihrem %@-Administrator. (Code: %d)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La configurazione non è valida. Contatta l'amministratore %@. (Codice: %d)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無効な認証情報です。ご所属先の%@の管理者にお問合せください。（コード: %d）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "잘못된 구성. %@ 관리자에게 문의하세요. (코드: %d)"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ongeldige configuratie. Neem contact op met uw %@-beheerder. (Code: %d)"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nieprawidłowa konfiguracja. Skontaktuj się z administratorem %@. (Kod: %d)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configuração inválida. Entre em contato com o seu administrador do %@. (Código: %d)"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Недействительная конфигурация. Обратитесь к своему администратору %@. (Код: %d)"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neplatná konfigurácia. Obráťte sa na správcu systému %@. (Kód: %d)"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geçersiz yapılandırma. Lütfen %@ yöneticinizle iletişime geçin. (Kod: %d)"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Хибні налаштування. Будь ласка, зверніться до свого адміністратора %@. (Код: %d)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配置无效。请联系您的 %@ 管理员。（错误代码：%d）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "配置無效。請聯絡您的 %@ 管理員。（錯誤代碼：%d）"
-          }
-        }
-      }
-    },
-    "enter_license_onprem_error_credentials" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "bg" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Грешни данни. Моля, свържете се с Вашия %@ администратор. (Код: %d)"
-          }
-        },
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nesprávné přihlašovací údaje. Kontaktujte svého správce %@. (Kód: %d)"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ungültige Anmeldedaten. Melden Sie sich bei Ihrem %@-Administrator. (Code: %d)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wrong credentials. Please contact your %@ administrator. (Code: %d)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Datos de acceso no válidos. Póngase en contacto con su administrador de %@. (Código: %d)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Identifiants erronés. Veuillez contacter votre administrateur %@. (Code : %d)"
-          }
-        },
-        "gsw-CH" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ungültigi Aamäldedate. Mälded Sie sich bi Ihrem %@-Administrator. (Code: %d)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le credenziali non sono valide. Contatta l'amministratore %@. (Codice: %d)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "認証情報が間違っています。ご所属先の%@の管理者にお問合せください。（コード: %d）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "잘못된 자격 증명. %@ 관리자에게 문의하세요. (코드: %d)"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Onjuiste toegangsgegevens. Neem contact op met de %@-beheerder. (Code: %d)"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nieprawidłowe dane uwierzytelniające. Skontaktuj się z administratorem %@. (Kod: %d)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Credenciais incorretas. Entre em contato com o seu administrador do %@. (Código: %d)"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Неверные учетные данные. Обратитесь к своему администратору %@. (Код: %d)"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nesprávne poverenia. Obráťte sa na správcu systému %@. (Kód: %d)"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yanlış kimlik bilgileri. Lütfen %@ yöneticinizle iletişime geçin. (Kod: %d)"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Хибні облікові дані. Будь ласка, зверніться до свого адміністратора %@. (Код: %d)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "凭证错误。请联系您的 %@ 管理员。（错误代码：%d）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "憑證錯誤。請聯絡您的 %@ 管理員。（錯誤代碼：%d）"
-          }
-        }
-      }
-    },
-    "enter_license_onprem_error_version" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "bg" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Версията не се поддържа. Моля, свържете се с Вашия %@ администратор. (Код: %d)"
-          }
-        },
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verze není podporována. Kontaktujte svého správce %@. (Kód: %d)"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht unterstützte Version. Melden Sie sich bei Ihrem %@-Administrator. (Code: %d)"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Version not supported. Please contact your %@ administrator. (Code: %d)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versión no admitida. Póngase en contacto con su administrador de %@. (Código: %d)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Version incompatible. Veuillez contacter votre administrateur %@. (Code : %d)"
-          }
-        },
-        "gsw-CH" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nöd unterstützti Version. Mälded Sie sich bi Ihrem %@-Administrator. (Code: %d)"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La versione non è supportata. Contatta l'amministratore %@. (Codice: %d)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "サポートされていないバージョンです。ご所属先の%@の管理者にお問合せください。（コード: %d）"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "지원되지 않는 버전. %@ 관리자에게 문의하세요. (코드: %d)"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deze versie wordt niet ondersteund. Neem contact op met uw %@-beheerder. (Code: %d)"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wersja nieobsługiwana. Skontaktuj się z administratorem %@. (Kod: %d)"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versão não suportada. Entre em contato com o seu administrador do %@. (Código: %d)"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Версия не поддерживается. Обратитесь к своему администратору %@. (Код: %d)"
-          }
-        },
-        "sk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verzia nie je podporovaná. Obráťte sa na správcu systému %@. (Kód: %d)"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sürüm desteklenmiyor. Lütfen %@ yöneticinizle iletişime geçin. (Kod: %d)"
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Версія не підтримується. Будь ласка, зверніться до свого адміністратора %@. (Код: %d)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "应用版本不支持。请联系您的 %@ 管理员。（错误代码：%d）"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "程式版本不支援。請聯絡您的 %@ 管理員。（錯誤代碼：%d）"
+            "value" : "Version not supported. Please contact your %@ administrator."
           }
         }
       }
@@ -172122,7 +171833,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Save deaktivieren"
+            "value" : "%@ Safe deaktivieren"
           }
         },
         "en" : {

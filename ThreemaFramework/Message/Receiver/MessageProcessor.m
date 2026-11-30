@@ -343,6 +343,12 @@ Process incoming message.
                 conversation = [entityManager conversationForContact:sender createIfNotExisting:[amsg canCreateConversation]];
             }];
         }
+        else if ([amsg canCreateConversation]) {
+            // The conversation of a hidden group member exists as soon as a forward security status message is posted
+            [entityManager performAndWait:^{
+                [entityManager makeContactVisible:sender];
+            }];
+        }
 
         // Set the contact to active if we received a message
         // Automatic sync is only once a day

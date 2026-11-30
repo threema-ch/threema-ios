@@ -426,7 +426,10 @@ final class AppCoordinatorNotificationHandler {
             return
         }
         
-        let errorMessage = notification.object as? String
+        // Most senders (e.g. `ServerConnector`) post without a message, the license check failure is in the
+        // `LicenseStore`. The license screen is only created now, so its own observer misses this notification.
+        let errorMessage = notification.object as? String ?? licenseCheckErrorMessage
+        DDLogNotice("License missing, show license screen (error message: \(errorMessage ?? "nil"))")
         
         guard let viewController = EnterLicenseViewController.instantiate() else {
             return
@@ -445,6 +448,16 @@ final class AppCoordinatorNotificationHandler {
                 viewController.showErrorMessage(errorMessage)
             }
         }
+    }
+
+    /// Error of the last failed license check, `nil` if there is none worth showing
+    private var licenseCheckErrorMessage: String? {
+        guard let errorMessage = LicenseStore.shared().errorMessage,
+              // Set before the check runs if no credentials are stored, the empty fields say that already
+              errorMessage != "License username/password too short" else {
+            return nil
+        }
+        return errorMessage
     }
 
     // MARK: Company MDM Safe Password Check

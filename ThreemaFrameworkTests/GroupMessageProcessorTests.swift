@@ -570,8 +570,12 @@ final class GroupMessageProcessorTests: XCTestCase {
         let expectedMember02 = "MEMBER02"
         let expectedMember03 = "MEMBER03"
 
-        for member in [expectedMember01, expectedMember02, expectedMember03] {
-            databasePreparer.createContact(identity: member)
+        // Insert and save on the context's queue: this async test runs off the main queue, and the first save
+        // of the group manager would otherwise flush inserts made from another thread.
+        databasePreparer.save {
+            for member in [expectedMember01, expectedMember02, expectedMember03] {
+                databasePreparer.createContact(identity: member)
+            }
         }
 
         let myIdentityStoreMock = MyIdentityStoreMock()

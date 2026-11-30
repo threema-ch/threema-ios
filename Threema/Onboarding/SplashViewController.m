@@ -115,6 +115,7 @@
     _restoreTitleLabel.accessibilityElementsHidden = true;
     
     _welcomeLabel.text = [BundleUtil localizedStringForKey:@"lets_get_started"];
+    _welcomeLabel.accessibilityCustomActions = @[[DebugLogAccessibilityAction make]];
     
     _restoreTitleLabel.text = [NSString stringWithFormat:[BundleUtil localizedStringForKey:@"restore_title_text"], TargetManagerObjC.appName];
     _setupTitleLabel.text = [NSString stringWithFormat:[BundleUtil localizedStringForKey:@"setup_title_text"], TargetManagerObjC.appName];

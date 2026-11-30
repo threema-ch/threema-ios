@@ -8,6 +8,7 @@ public protocol ConversationStoreProtocol {
     func unpin(_ conversation: ConversationEntity)
     func makePrivate(_ conversation: ConversationEntity)
     func makeNotPrivate(_ conversation: ConversationEntity)
+    func unmarkAllPrivateConversations()
     func archive(_ conversation: ConversationEntity)
     func unarchive(_ conversation: ConversationEntity)
 }

@@ -606,7 +606,7 @@ struct pktExtension {
             } else {
                 // don't show license warning for connection errors
                 DDLogNotice(@"License check failed: %@", licenseStore.error);
-                if ([licenseStore.error.domain hasPrefix:@"NSURL"] == NO && licenseStore.error.code != 256) {                    
+                if ([licenseStore.error.domain hasPrefix:@"NSURL"] == NO && licenseStore.error.code != 256 && ![OnPremConfigErrorObjC isFetchRequestFailed:licenseStore.error]) {                    
                     // License check failed permanently; need to inform user and ask for new license username/password
                     [[NSNotificationCenter defaultCenter] postNotificationName:kNotificationLicenseMissing object:nil];
                 }

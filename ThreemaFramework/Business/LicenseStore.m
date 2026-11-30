@@ -160,7 +160,7 @@
             errorMessage = validationError.localizedDescription;
             error = validationError;
             
-            if ([error.domain hasPrefix:@"NSURL"] == NO && error.code != 256) {
+            if ([error.domain hasPrefix:@"NSURL"] == NO && error.code != 256 && ![OnPremConfigErrorObjC isFetchRequestFailed:error]) {
                 // Remove licenseLastCheck. If notification extension will be started, it will not process the messages
                 [MyIdentityStore sharedMyIdentityStore].licenseLastCheck = nil;
                 _didCheckLicense = NO;

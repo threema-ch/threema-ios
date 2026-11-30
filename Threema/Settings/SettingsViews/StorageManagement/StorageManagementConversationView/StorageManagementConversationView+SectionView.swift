@@ -10,7 +10,8 @@ extension StorageManagementConversationView {
         @Binding var amount: Int
         let section: Section
         var headerTapAction: (() -> Void)?
-        let action: () -> Void
+        /// Called with the button, for popovers to point at
+        let action: (UIView?) -> Void
 
         var body: some View {
             StorageView(bodyText: section.localizedDescription) {
@@ -55,14 +56,19 @@ extension StorageManagementConversationView {
     }
     
     struct ConversationManageButton: View {
-        let action: () -> Void
-        
+        let action: (UIView?) -> Void
+
+        @State private var anchor = PopoverAnchor()
+
         var body: some View {
-            Button(action: action) {
+            Button {
+                action(anchor.view)
+            } label: {
                 Text(#localize("manage"))
                     .font(.headline)
                     .padding(4)
                     .frame(maxWidth: .infinity)
+                    .popoverAnchor(anchor)
             }
         }
     }

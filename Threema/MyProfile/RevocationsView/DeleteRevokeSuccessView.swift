@@ -130,6 +130,7 @@ struct DeleteRevokeSuccessView: View {
                 .frame(maxHeight: .infinity)
                 .frame(minHeight: proxy.size.height)
             }
+            .scrollBounceBehavior(.basedOnSize)
         }
     }
 }

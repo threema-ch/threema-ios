@@ -9,6 +9,7 @@ struct AdvancedSettingsView: View {
     @EnvironmentObject var settingsVM: SettingsStore
     
     @State private var showConfirmationSheet = false
+    @State private var shareLogAnchor = PopoverAnchor()
     
     #if DISABLE_SENTRY
         private let disabledSentry = true
@@ -68,6 +69,7 @@ struct AdvancedSettingsView: View {
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                         .edgesIgnoringSafeArea(.leading)
+                        .popoverAnchor(shareLogAnchor)
                 }
                 .disabled(!hasDebugLog())
 
@@ -316,19 +318,14 @@ struct AdvancedSettingsView: View {
             try? FileUtility.shared?.delete(at: zipURL)
         }
 
-        if topViewController.traitCollection.horizontalSizeClass == .regular {
-            activityViewController.popoverPresentationController?.sourceView = topViewController.view
-            activityViewController.popoverPresentationController?.sourceRect = CGRectMake(
-                topViewController.view.bounds.maxX,
-                topViewController.view.bounds.midY,
-                0,
-                0
-            )
-        }
+        activityViewController.popoverPresentationController?.anchor(
+            to: shareLogAnchor.view,
+            orCenterOf: topViewController.view
+        )
 
         topViewController.present(activityViewController, animated: true)
     }
-    
+
     private func logFileCreated() {
         DDLogNotice("Logging started")
 

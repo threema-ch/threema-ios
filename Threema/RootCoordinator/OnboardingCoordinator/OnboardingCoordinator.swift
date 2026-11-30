@@ -930,6 +930,8 @@ extension OnboardingCoordinator {
         }
         catch {
             presenter.safeRestoreDidFail(with: error)
+            // After `safeRestoreDidFail`, because it logs the error
+            LogManager.removeLogger(for: .safeRestoreFileLog)
         }
     }
 

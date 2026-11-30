@@ -25,6 +25,8 @@ final class AppLaunchManagerMock: AppLaunchManagerProtocol {
 
     func runLaunchSetup(window: UIWindow) { }
 
+    func stopAppLaunchLog() { }
+
     func runPostOnboardingSetup() async throws {
         runPostOnboardingSetupCallCount += 1
     }

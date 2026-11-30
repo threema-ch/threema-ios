@@ -98,7 +98,7 @@ final class OnPremConfigTests: XCTestCase {
     override class func setUp() {
         let verifier = OnPremConfigVerifier(trustedPublicKeys: OnPremConfigTests.publicKeys)
         do {
-            config = try verifier.verify(oppfData: OnPremConfigTests.goodOppf)
+            config = try verifier.verify(oppfData: OnPremConfigTests.goodOppf, checkExpiration: true)
         }
         catch {
             print("setUp error: \(error)")
@@ -114,14 +114,14 @@ final class OnPremConfigTests: XCTestCase {
         let badOppf = OnPremConfigTests.goodOppf.replacingOccurrences(of: "initrode", with: "inytrode")
         
         let verifier = OnPremConfigVerifier(trustedPublicKeys: OnPremConfigTests.publicKeys)
-        XCTAssertThrowsError(try verifier.verify(oppfData: badOppf)) { error in
+        XCTAssertThrowsError(try verifier.verify(oppfData: badOppf, checkExpiration: true)) { error in
             XCTAssertEqual(error as! OnPremConfigError, OnPremConfigError.badSignature)
         }
     }
     
     func testVerifyUntrustedKey() throws {
         let verifier = OnPremConfigVerifier(trustedPublicKeys: OnPremConfigTests.wrongPublicKeys)
-        XCTAssertThrowsError(try verifier.verify(oppfData: OnPremConfigTests.goodOppf))
+        XCTAssertThrowsError(try verifier.verify(oppfData: OnPremConfigTests.goodOppf, checkExpiration: true))
     }
     
     func testRefresh() {
@@ -130,11 +130,94 @@ final class OnPremConfigTests: XCTestCase {
     
     func testExpiration() {
         let verifier = OnPremConfigVerifier(trustedPublicKeys: OnPremConfigTests.publicKeys)
-        XCTAssertThrowsError(try verifier.verify(oppfData: OnPremConfigTests.expiredOppf)) { error in
+        XCTAssertThrowsError(
+            try verifier.verify(oppfData: OnPremConfigTests.expiredOppf, checkExpiration: true)
+        ) { error in
             XCTAssertEqual(error as! OnPremConfigError, OnPremConfigError.licenseExpired)
         }
     }
     
+    func testExpirationNotChecked() throws {
+        let verifier = OnPremConfigVerifier(trustedPublicKeys: OnPremConfigTests.publicKeys)
+
+        let config = try verifier.verify(oppfData: OnPremConfigTests.expiredOppf, checkExpiration: false)
+
+        XCTAssertEqual(config.chat.hostname, "chat.threemaonprem.initrode.com")
+    }
+
+    func testExpirationNotCheckedStillVerifiesSignature() {
+        let badOppf = OnPremConfigTests.expiredOppf.replacingOccurrences(of: "initrode", with: "inytrode")
+
+        let verifier = OnPremConfigVerifier(trustedPublicKeys: OnPremConfigTests.publicKeys)
+        XCTAssertThrowsError(try verifier.verify(oppfData: badOppf, checkExpiration: false)) { error in
+            XCTAssertEqual(error as! OnPremConfigError, OnPremConfigError.badSignature)
+        }
+    }
+
+    func testCachedConfigFetcherAcceptsExpiredOppf() throws {
+        let cacheURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).oppf")
+        try OnPremConfigTests.expiredOppf.write(to: cacheURL, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: cacheURL) }
+
+        let fetcher = OnPremCachedConfigFetcher(
+            configVerifier: OnPremConfigVerifier(trustedPublicKeys: OnPremConfigTests.publicKeys),
+            cacheURL: cacheURL
+        )
+
+        let expectation = expectation(description: "fetch")
+        var result: Result<OnPremConfig, Error>?
+        fetcher.fetch {
+            result = $0
+            expectation.fulfill()
+        }
+        wait(for: [expectation], timeout: 5)
+
+        let config = try XCTUnwrap(result).get()
+        XCTAssertEqual(config.work?.url, "https://work.threemaonprem.initrode.com/")
+    }
+
+    func testFetchRequestFailedDescription() {
+        let error = OnPremConfigError.fetchRequestFailed(httpStatusCode: 503)
+
+        XCTAssertEqual(error.description, "fetchRequestFailed, HTTP 503")
+        XCTAssertTrue(error.localizedDescription.hasSuffix("[fetchRequestFailed, HTTP 503]"))
+        XCTAssertEqual(OnPremConfigError.fetchRequestFailed(httpStatusCode: nil).description, "fetchRequestFailed")
+        XCTAssertTrue(OnPremConfigErrorObjC.isFetchRequestFailed(error as NSError))
+        XCTAssertFalse(OnPremConfigErrorObjC.isFetchRequestFailed(OnPremConfigError.unauthorized as NSError))
+    }
+
+    /// The names are shown to the user and support relies on them, thus they must not change
+    func testNamesAreStable() {
+        let errors: [(OnPremConfigError, String)] = [
+            (.badInputOppfData, "badInputOppfData"),
+            (.unsupportedVersion, "unsupportedVersion"),
+            (.badSignature, "badSignature"),
+            (.signatureKeyMismatch, "signatureKeyMismatch"),
+            (.missingConfigurationURL, "missingConfigurationURL"),
+            (.missingLicenseInfo, "missingLicenseInfo"),
+            (.missingPublicKeys, "missingPublicKeys"),
+            (.invalidPublicKey, "invalidPublicKey"),
+            (.unauthorized, "unauthorized"),
+            (.missingWorkConfig, "missingWorkConfig"),
+            (.missingAvatarConfig, "missingAvatarConfig"),
+            (.missingSafeConfig, "missingSafeConfig"),
+            (.missingMediatorConfig, "missingMediatorConfig"),
+            (.missingRendezvousConfig, "missingRendezvousConfig"),
+            (.missingWebServerInfoConfig, "missingWebServerInfoConfig"),
+            (.missingDomainsConfig, "missingDomainsConfig"),
+            (.noDomainSpkis, "noDomainSpkis"),
+            (.unsupportedDomainMatchMode, "unsupportedDomainMatchMode"),
+            (.unsupportedDomainSpkisAlgorithm, "unsupportedDomainSpkisAlgorithm"),
+            (.licenseExpired, "licenseExpired"),
+            (.fetchRequestFailed(httpStatusCode: 503), "fetchRequestFailed"),
+        ]
+
+        for (error, name) in errors {
+            XCTAssertEqual(error.name, name)
+            XCTAssertTrue(error.localizedDescription.hasSuffix("[\(error.description)]"))
+        }
+    }
+
     func testChatConfig() {
         XCTAssertEqual(OnPremConfigTests.config!.chat.hostname, "chat.threemaonprem.initrode.com")
         XCTAssertEqual(OnPremConfigTests.config!.chat.ports, [5222, 443])

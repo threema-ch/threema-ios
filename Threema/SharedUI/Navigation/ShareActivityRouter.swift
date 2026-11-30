@@ -16,7 +16,11 @@ extension ShareActivityRouterProtocol {
             activityItems: items,
             applicationActivities: nil
         )
-        activityViewController.popoverPresentationController?.sourceView = sourceView
+
+        if let rootView = rootViewController.view {
+            activityViewController.popoverPresentationController?.anchor(to: sourceView, orCenterOf: rootView)
+        }
+
         rootViewController.present(activityViewController, animated: true)
     }
 }

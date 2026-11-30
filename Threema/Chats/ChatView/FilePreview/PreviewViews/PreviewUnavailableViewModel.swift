@@ -49,8 +49,9 @@ struct PreviewUnavailableViewModel {
     
     // A bit a hacky way to show share sheet in SwiftUI for types, that don't support `Transferable`
     // TODO: (IOS-5599) Adapt (file) messages to `Transferable` protocol
+    /// - Parameter sourceView: Element the share sheet points at in a popover
     @MainActor
-    func shareFile() {
+    func shareFile(from sourceView: UIView?) {
         guard isShareable else {
             DDLogVerbose("Item not shareable.")
             return
@@ -71,15 +72,10 @@ struct PreviewUnavailableViewModel {
             applicationActivities: nil
         )
         
-        if topViewController.traitCollection.horizontalSizeClass == .regular {
-            activityViewController.popoverPresentationController?.sourceView = topViewController.view
-            activityViewController.popoverPresentationController?.sourceRect = CGRectMake(
-                topViewController.view.bounds.maxX,
-                topViewController.view.bounds.midY,
-                0,
-                0
-            )
-        }
+        activityViewController.popoverPresentationController?.anchor(
+            to: sourceView,
+            orCenterOf: topViewController.view
+        )
         
         topViewController.present(activityViewController, animated: true)
     }

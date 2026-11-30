@@ -814,7 +814,7 @@ extension SingleDetailsDataSource {
                         }
                         
                         conversationExporter.updateWithMedia(to: includeMedia)
-                        conversationExporter.exportConversation()
+                        conversationExporter.exportConversation(from: view)
                     }
                 }
                 
@@ -1250,11 +1250,8 @@ extension SingleDetailsDataSource {
             )
             
             // Show
-            if presentingVC.traitCollection.horizontalSizeClass == .regular {
-                activityVC.modalPresentationStyle = .automatic
-                activityVC.popoverPresentationController?.sourceRect = cell.frame
-                activityVC.popoverPresentationController?.sourceView = presentingVC.view
-            }
+            activityVC.popoverPresentationController?.sourceRect = cell.bounds
+            activityVC.popoverPresentationController?.sourceView = cell
 
             presentingVC.present(activityVC, animated: true)
         }

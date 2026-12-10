@@ -52,15 +52,11 @@ struct AdvancedSettingsView: View {
                     }
                 }
                 
-                HStack {
-                    Text(#localize("settings_advanced_debug_log_size_title"))
-                    Spacer()
-                    Text(
-                        LogManager.getLoggerOutputSize(for: .debugDirectoryLog),
-                        format: .byteCount(style: .file, spellsOutZero: false)
-                    )
-                    .foregroundColor(.secondary)
-                }
+                LabeledContent(
+                    #localize("settings_advanced_debug_log_size_title"),
+                    value: LogManager.getLoggerOutputSize(for: .debugDirectoryLog),
+                    format: .byteCount(style: .file, spellsOutZero: false)
+                )
                 
                 Button {
                     shareLog()

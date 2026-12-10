@@ -21,6 +21,10 @@ final class GroupProviderMock: libthreemaSwift.GroupProvider {
         throw ProviderError.ContractViolation("Not implemented yet")
     }
     
+    func getIterator() throws -> any libthreemaSwift.GroupIterator {
+        throw ProviderError.ContractViolation("Not implemented yet")
+    }
+
     func getWithProfilePicture(identity: libthreemaSwift.GroupIdentity) throws -> libthreemaSwift.GroupWithProfilePicture? {
         throw ProviderError.ContractViolation("Not implemented yet")
     }

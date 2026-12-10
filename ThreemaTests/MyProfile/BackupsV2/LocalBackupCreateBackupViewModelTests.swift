@@ -206,7 +206,7 @@ struct LocalBackupCreateBackupViewModelTests {
 
     @Test func `Calling startBackup twice starts only one backup`() async {
         let manager = BackupCreateManagerMock(createBehavior: .immediateSuccess)
-        let sut = LocalBackupCreateBackupViewModel(manager: manager)
+        let sut = LocalBackupCreateBackupViewModel(manager: manager, foregroundGuard: DataBackupForegroundGuardMock())
 
         sut.startBackup()
         sut.startBackup()
@@ -215,6 +215,64 @@ struct LocalBackupCreateBackupViewModelTests {
         await waitUntil { sut.state == .complete }
 
         #expect(manager.createCallCount == 1)
+    }
+
+    // MARK: - Leaving the app
+
+    @Test func `A started backup runs while the app is kept in the foreground`() async {
+        let foregroundGuard = DataBackupForegroundGuardMock()
+        let sut = LocalBackupCreateBackupViewModel(
+            manager: BackupCreateManagerMock(createBehavior: .immediateSuccess),
+            foregroundGuard: foregroundGuard
+        )
+
+        sut.startBackup()
+
+        await waitUntil { sut.state == .complete }
+
+        #expect(foregroundGuard.performCallCount == 1)
+        #expect(!sut.isAbortedInBackground)
+    }
+
+    @Test func `A backup aborted in the background fails and tells why`() async {
+        let manager = BackupCreateManagerMock(createBehavior: .idle)
+        let sut = LocalBackupCreateBackupViewModel(
+            manager: manager,
+            foregroundGuard: DataBackupForegroundGuardMock(abortsInBackground: true)
+        )
+
+        sut.startBackup()
+
+        await waitUntil { sut.state == .failed }
+
+        #expect(sut.isAbortedInBackground)
+        #expect(sut.headerTitle == "Backup failed")
+        #expect(
+            sut.headerSubtitle ==
+                "The backup was stopped because the app was in the background for too long. No data was lost. Keep the app open until the backup is complete."
+        )
+        #expect(sut.backupError?.title == "Backup Error")
+        #expect(manager.recordSuccessfulBackupCallCount == 0)
+    }
+
+    @Test func `Trying again after an abort in the background forgets the abort`() async {
+        let manager = BackupCreateManagerMock(createBehavior: .idle)
+        let foregroundGuard = DataBackupForegroundGuardMock(abortsInBackground: true)
+        let sut = LocalBackupCreateBackupViewModel(manager: manager, foregroundGuard: foregroundGuard)
+
+        sut.startBackup()
+        await waitUntil { sut.state == .failed }
+
+        manager.createBehavior = .immediateSuccess
+        foregroundGuard.abortsInBackground = false
+        sut.tryAgainButtonTapped()
+
+        #expect(!sut.isAbortedInBackground)
+
+        await waitUntil { sut.state == .complete }
+
+        #expect(!sut.isAbortedInBackground)
+        #expect(foregroundGuard.performCallCount == 2)
     }
 
     // MARK: - Recording the backup

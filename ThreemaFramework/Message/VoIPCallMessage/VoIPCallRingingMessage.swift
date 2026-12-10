@@ -3,6 +3,7 @@ import Foundation
 public final class VoIPCallRingingMessage: NSObject {
     public var contactIdentity: String!
     public let callID: VoIPCallID
+    public var date: Date?
     public var completion: (() -> Void)?
 
     public let receivedAsReflected: Bool?

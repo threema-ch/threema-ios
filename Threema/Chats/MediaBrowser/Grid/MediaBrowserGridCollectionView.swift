@@ -3,7 +3,7 @@ import Foundation
 import ThreemaMacros
 
 /// `UICollectionView` grid showing media, i.e. photos, videos and GIFs
-final class MediaBrowserGridCollectionView: UICollectionView, UICollectionViewDelegate {
+final class MediaBrowserGridCollectionView: UICollectionView, UICollectionViewDelegate, MediaBrowserSelectableView {
     
     // MARK: - Layout
     
@@ -68,19 +68,19 @@ final class MediaBrowserGridCollectionView: UICollectionView, UICollectionViewDe
     
     // MARK: - Private properties
 
-    private let mediaManager: MediaBrowserMediaManager
+    private let mediaManager: MediaBrowserItemManager
     private weak var tapDelegate: (any MediaBrowserTapDelegate)?
     
     private var mode: Mode = .default
     private var selectedItems = Set<NSManagedObjectID>()
     
-    private lazy var gridDataSource: MediaBrowserGridCollectionViewDataSource = MediaBrowserGridCollectionViewDataSource(
-        mediaManager: mediaManager,
+    private lazy var gridDataSource: MediaBrowserMonthDataSource = MediaBrowserMonthDataSource(
+        itemManager: mediaManager,
         collectionView: self,
         cellProvider: cellProvider
     )
     
-    private lazy var cellProvider: MediaBrowserGridCollectionViewDataSource.CellProvider = { [weak self] collectionView, indexPath, itemIdentifier in
+    private lazy var cellProvider: MediaBrowserMonthDataSource.CellProvider = { [weak self] collectionView, indexPath, itemIdentifier in
         
         guard let self else {
             return nil
@@ -93,7 +93,7 @@ final class MediaBrowserGridCollectionView: UICollectionView, UICollectionViewDe
             return nil
         }
         
-        let thumbnailDisplayMessage = mediaManager.thumbnailDisplayMessage(for: itemIdentifier)
+        let thumbnailDisplayMessage = mediaManager.message(for: itemIdentifier, as: ThumbnailDisplayMessage.self)
         
         cell.thumbnailDisplayMessage = thumbnailDisplayMessage
         
@@ -107,7 +107,7 @@ final class MediaBrowserGridCollectionView: UICollectionView, UICollectionViewDe
     // MARK: - Lifecycle
     
     init(
-        mediaManager: MediaBrowserMediaManager,
+        mediaManager: MediaBrowserItemManager,
         tapDelegate: (any MediaBrowserTapDelegate)?
     ) {
         self.mediaManager = mediaManager
@@ -128,25 +128,15 @@ final class MediaBrowserGridCollectionView: UICollectionView, UICollectionViewDe
     
     private func configure() {
         registerCells()
+        if #available(iOS 26.0, *) {
+            topEdgeEffect.style = .hard
+        }
         dataSource = gridDataSource
         mediaManager.register(delegate: gridDataSource)
-
-        // The footer is not reconfigured with the items, so its count is updated here
-        gridDataSource.onDidApplySnapshot = { [weak self] in
-            self?.updateFooter()
-        }
     }
     
     private func registerCells() {
         registerCell(MediaBrowserGridCollectionViewCell.self)
-    }
-    
-    private func updateFooter() {
-        for case let footer as MediaBrowserGridFooterView in visibleSupplementaryViews(
-            ofKind: UICollectionView.elementKindSectionFooter
-        ) {
-            footer.text = gridDataSource.footerText
-        }
     }
     
     // MARK: - Public functions
@@ -224,7 +214,7 @@ final class MediaBrowserGridCollectionView: UICollectionView, UICollectionViewDe
     
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
      
-        guard let objectID = gridDataSource.objectID(for: indexPath) else {
+        guard let objectID = gridDataSource.itemIdentifier(for: indexPath) else {
             DDLogError("[Media Browser] Failed to get objectID ")
             return
         }
@@ -246,7 +236,7 @@ final class MediaBrowserGridCollectionView: UICollectionView, UICollectionViewDe
     }
 
     func collectionView(_ collectionView: UICollectionView, didDeselectItemAt indexPath: IndexPath) {
-        guard mode == .multiselect, let objectID = gridDataSource.objectID(for: indexPath) else {
+        guard mode == .multiselect, let objectID = gridDataSource.itemIdentifier(for: indexPath) else {
             return
         }
         
@@ -259,3 +249,19 @@ final class MediaBrowserGridCollectionView: UICollectionView, UICollectionViewDe
         tapDelegate?.selectionChanged()
     }
 }
+
+// MARK: - Preview
+
+#if DEBUG
+
+    #Preview {
+        let previewData = MediaBrowserPreviewData()
+        return MediaBrowserPreviewData.navigationController(
+            embedding: MediaBrowserGridCollectionView(
+                mediaManager: previewData.makeItemManager(kind: .media),
+                tapDelegate: nil
+            )
+        )
+    }
+
+#endif

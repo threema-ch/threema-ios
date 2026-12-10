@@ -1,7 +1,13 @@
 import Foundation
 import ThreemaEssentials
 
-extension ServerAPIConnector {
+protocol ServerAPIConnecting {
+    func obtainBlobCredentials(store: any MyIdentityStoreProtocol) async throws -> [AnyHashable: Any]
+}
+
+// MARK: - ServerAPIConnector + ServerAPIConnecting
+
+extension ServerAPIConnector: ServerAPIConnecting {
 
     enum ServerAPIConnectorError: Error {
         case directorySearchFailed
@@ -87,6 +93,16 @@ extension ServerAPIConnector {
                     return
                 }
                 continuation.resume(returning: (publicKey: key, state: state, type: type, featureMask: featureMask))
+            } onError: { error in
+                continuation.resume(throwing: error ?? ServerAPIConnectorError.genericError)
+            }
+        }
+    }
+    
+    func obtainBlobCredentials(store: any MyIdentityStoreProtocol) async throws -> [AnyHashable: Any] {
+        try await withCheckedThrowingContinuation { continuation in
+            obtainBlobCredentials(store) { reply in
+                continuation.resume(returning: reply)
             } onError: { error in
                 continuation.resume(throwing: error ?? ServerAPIConnectorError.genericError)
             }

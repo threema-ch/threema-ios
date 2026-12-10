@@ -165,14 +165,16 @@ final class TaskExecutionSendMessageTests: XCTestCase {
             1,
             serverConnectorMock.sendMessageCalls.filter { $0.messageID.elementsEqual(messageID) }.count
         )
-        XCTAssertTrue(
-            try XCTUnwrap(
-                entityManager.entityFetcher.message(
-                    with: messageID,
-                    in: conversation
-                ) as? TextMessageEntity
-            ).sent.boolValue
-        )
+        try entityManager.performAndWait {
+            XCTAssertTrue(
+                try XCTUnwrap(
+                    self.entityManager.entityFetcher.message(
+                        with: messageID,
+                        in: conversation
+                    ) as? TextMessageEntity
+                ).sent.boolValue
+            )
+        }
     }
 
     func testExecuteTextMessageWithoutReflectingToInvalidContact() async throws {

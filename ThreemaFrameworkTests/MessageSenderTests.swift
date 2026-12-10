@@ -104,14 +104,16 @@ final class MessageSenderTests: XCTestCase {
         XCTAssertNil(addedSendBaseMessageTask.receivingGroupMembers)
         
         // Check that a message with the blob was created
-        let blobMessage = try XCTUnwrap(
-            testDatabase.backgroundEntityManager.entityFetcher.message(
-                with: addedSendBaseMessageTask.messageID,
-                in: conversation,
-                isOwn: true
-            ) as? FileMessageProvider
-        )
-        XCTAssertEqual(blobMessage.blobData, testItemData)
+        try testDatabase.backgroundEntityManager.performAndWait {
+            let blobMessage = try XCTUnwrap(
+                self.testDatabase.backgroundEntityManager.entityFetcher.message(
+                    with: addedSendBaseMessageTask.messageID,
+                    in: conversation,
+                    isOwn: true
+                ) as? FileMessageProvider
+            )
+            XCTAssertEqual(blobMessage.blobData, testItemData)
+        }
     }
     
     func testSendBaseMessage() async throws {
@@ -1401,11 +1403,13 @@ final class MessageSenderTests: XCTestCase {
 
         XCTAssertEqual(result, .success)
 
-        let entityFetcher = testDatabase.entityManager.entityFetcher
-        let reactions = try XCTUnwrap(entityFetcher.messageReactionEntities(for: message))
-        XCTAssertEqual(reactions.count, 1)
-        XCTAssertNotNil(reactions.first?.readAt)
-        XCTAssertEqual(try XCTUnwrap(entityFetcher.unreadMessageReactionEntities(for: message)).count, 0)
+        try testDatabase.entityManager.performAndWait {
+            let entityFetcher = self.testDatabase.entityManager.entityFetcher
+            let reactions = try XCTUnwrap(entityFetcher.messageReactionEntities(for: message))
+            XCTAssertEqual(reactions.count, 1)
+            XCTAssertNotNil(reactions.first?.readAt)
+            XCTAssertEqual(try XCTUnwrap(entityFetcher.unreadMessageReactionEntities(for: message)).count, 0)
+        }
     }
 
     /// Situation:

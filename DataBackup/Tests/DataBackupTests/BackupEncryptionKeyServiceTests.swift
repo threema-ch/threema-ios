@@ -86,6 +86,30 @@ struct BackupEncryptionKeyServiceTests {
         #expect(try keychain.loadDataBackupRecoveryKey() == nil)
     }
 
+    @Test func `adoptKey persists the given key as the default dated now`() throws {
+        let date = Date(timeIntervalSinceReferenceDate: 2000)
+        let keychain = makeKeychainWithStoredDefault(key: "OLD", date: Date(timeIntervalSinceReferenceDate: 1000))
+
+        let sut = BackupEncryptionKeyService(
+            keychainManager: keychain,
+            recoveryKeyGenerator: FixedRecoveryKeyGenerator(key: "IGNORED"),
+            now: { date }
+        )
+
+        try sut.adoptKey("RESTORED")
+
+        #expect(sut.currentKey.isDefault)
+        #expect(sut.currentKey.rawValue == "RESTORED")
+        #expect(sut.currentKey.lastBackupDate == date)
+
+        let reloaded = BackupEncryptionKeyService(
+            keychainManager: keychain,
+            recoveryKeyGenerator: FixedRecoveryKeyGenerator(key: "UNUSED")
+        )
+        #expect(reloaded.currentKey.rawValue == "RESTORED")
+        #expect(reloaded.currentKey.lastBackupDate == date)
+    }
+
     // MARK: - Helpers
 
     private func makeKeychainWithStoredDefault(key: String, date: Date) -> KeychainManagerMock {

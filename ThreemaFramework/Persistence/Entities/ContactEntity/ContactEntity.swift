@@ -5,16 +5,18 @@ import ThreemaMacros
 
 @objc(ContactEntity)
 public final class ContactEntity: ThreemaManagedObject {
-    
+    public static let name = "Contact"
+
     public enum Field: String {
         case featureMask
+        case identity
         case typing
 
         public static func name(for field: Field, encrypted: Bool) -> String {
             switch field {
-            case featureMask:
+            case .featureMask:
                 encrypted ? encryptedFeatureMaskName : featureMaskName
-            case .typing:
+            case .identity, .typing:
                 field.rawValue
             }
         }

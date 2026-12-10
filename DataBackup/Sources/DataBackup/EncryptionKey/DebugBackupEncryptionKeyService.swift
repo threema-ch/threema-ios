@@ -53,4 +53,8 @@ public final class DebugBackupEncryptionKeyService: BackupEncryptionKeyServicePr
     public func markKeyAsDefault() throws {
         try service.markKeyAsDefault()
     }
+
+    public func adoptKey(_ key: String) throws {
+        try service.adoptKey(key)
+    }
 }

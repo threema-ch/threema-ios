@@ -1,3 +1,4 @@
+import CoreData
 import Foundation
 import XCTest
 
@@ -10,7 +11,7 @@ final class NotificationManagerMock: NotificationManagerProtocol {
         updateUnreadMessagesCountCallCount += 1
     }
 
-    func updateUnreadMessagesCount(baseMessage: BaseMessageEntity?) {
+    func updateUnreadMessagesCount(baseMessageObjectID: NSManagedObjectID?) {
         updateUnreadMessagesCountCallCount += 1
     }
 }

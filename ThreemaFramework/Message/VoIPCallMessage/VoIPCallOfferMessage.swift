@@ -6,6 +6,7 @@ public final class VoIPCallOfferMessage: NSObject {
     public var contactIdentity: String!
     public var completion: (() -> Void)?
     public let callID: VoIPCallID
+    public var date: Date?
     
     var features: [String: Any?]?
     public var isVideoAvailable: Bool

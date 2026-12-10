@@ -7,6 +7,7 @@ final class ServerConnectorConnectionState: NSObject {
 
     private let userSettings: UserSettingsProtocol
     private let connectionStateDelegate: ConnectionStateDelegate
+    private let now: () -> Date
 
     private enum ServerConnection {
         case any
@@ -18,13 +19,24 @@ final class ServerConnectorConnectionState: NSObject {
     private var connectionStateMediatorServer: ConnectionState
 
     /// Own lock, because `disconnectCondition` is held while the delegates are called and they may read this
-    private let lastConnectionStateChange = OSAllocatedUnfairLock(initialState: Date.now)
+    private let lastConnectionStateChange: OSAllocatedUnfairLock<Date>
 
     private let disconnectCondition: NSCondition
 
-    @objc init(userSettings: UserSettingsProtocol, connectionStateDelegate: ConnectionStateDelegate) {
+    @objc convenience init(userSettings: UserSettingsProtocol, connectionStateDelegate: ConnectionStateDelegate) {
+        self.init(userSettings: userSettings, connectionStateDelegate: connectionStateDelegate, now: { .now })
+    }
+
+    /// - Parameter now: Provides the current time to detect expired connection states
+    init(
+        userSettings: UserSettingsProtocol,
+        connectionStateDelegate: ConnectionStateDelegate,
+        now: @escaping () -> Date
+    ) {
         self.userSettings = userSettings
         self.connectionStateDelegate = connectionStateDelegate
+        self.now = now
+        self.lastConnectionStateChange = OSAllocatedUnfairLock(initialState: now())
 
         self.connectionStateChatServer = .disconnected
         self.connectionStateMediatorServer = .disconnected
@@ -50,7 +62,7 @@ final class ServerConnectorConnectionState: NSObject {
             return false
         }
 
-        let secondsInState = -lastConnectionStateChange.withLock { $0 }.timeIntervalSinceNow
+        let secondsInState = now().timeIntervalSince(lastConnectionStateChange.withLock { $0 })
         guard secondsInState >= timeout else {
             return false
         }
@@ -134,7 +146,8 @@ final class ServerConnectorConnectionState: NSObject {
     private func changeConnectionState(server: ServerConnection, value: ConnectionState) {
         disconnectCondition.lock()
 
-        lastConnectionStateChange.withLock { $0 = .now }
+        let changeDate = now()
+        lastConnectionStateChange.withLock { $0 = changeDate }
 
         if server == .any || server == .chat {
             connectionStateChatServer = value

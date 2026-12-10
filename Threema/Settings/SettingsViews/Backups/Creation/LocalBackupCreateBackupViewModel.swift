@@ -89,6 +89,9 @@ final class LocalBackupCreateBackupViewModel {
 
     var state: State = .inProgress
 
+    /// Whether the backup failed because the app was in the background for too long
+    private(set) var isAbortedInBackground = false
+
     @ObservationIgnored var onCancelButtonTapped: () -> Void = { /* no-op */ }
     @ObservationIgnored var onContinueButtonTapped: () -> Void = { /* no-op */ }
     @ObservationIgnored var onDismissButtonTapped: () -> Void = { /* no-op */ }
@@ -117,7 +120,9 @@ final class LocalBackupCreateBackupViewModel {
             #localize("backup_local_completed_description")
 
         case .failed:
-            #localize("backup_local_failed_description")
+            isAbortedInBackground
+                ? #localize("backup_local_failed_background_description")
+                : #localize("backup_local_failed_description")
         }
     }
 
@@ -156,6 +161,7 @@ final class LocalBackupCreateBackupViewModel {
     // MARK: - Private properties
 
     private let manager: any BackupCreateManagerProtocol
+    private let foregroundGuard: any DataBackupForegroundGuardProtocol
     private let includesMedia: Bool
     private var backupHasStarted = false
 
@@ -164,8 +170,14 @@ final class LocalBackupCreateBackupViewModel {
 
     // MARK: - Lifecycle
 
-    init(manager: any BackupCreateManagerProtocol) {
+    /// - Parameter foregroundGuard: Keeps the app in the foreground while the backup runs. A
+    ///   ``DataBackupForegroundGuard`` if `nil`.
+    init(
+        manager: any BackupCreateManagerProtocol,
+        foregroundGuard: (any DataBackupForegroundGuardProtocol)? = nil
+    ) {
         self.manager = manager
+        self.foregroundGuard = foregroundGuard ?? DataBackupForegroundGuard(kind: .backup)
         self.hasDefaultRecoveryKey = manager.currentRecoveryKey.isDefault
         self.includesMedia = manager.backupSettings.includesMedia
     }
@@ -178,7 +190,13 @@ final class LocalBackupCreateBackupViewModel {
         }
         backupHasStarted = true
         backupTask = Task {
-            await runBackup()
+            let outcome = await foregroundGuard.perform { [weak self] in
+                await self?.runBackup()
+            }
+
+            if outcome == .abortedInBackground {
+                failAsAbortedInBackground()
+            }
         }
     }
 
@@ -196,6 +214,7 @@ final class LocalBackupCreateBackupViewModel {
 
         currentPhase = nil
         backupError = nil
+        isAbortedInBackground = false
         state = .inProgress
         backupHasStarted = false
 
@@ -238,6 +257,17 @@ final class LocalBackupCreateBackupViewModel {
     }
 
     // MARK: - Private methods
+
+    /// A cancelled backup leaves the state of the screen to whoever cancelled it, so it is settled here
+    private func failAsAbortedInBackground() {
+        state = .failed
+        isAbortedInBackground = true
+        backupError = (
+            title: #localize("safe_backup_error_title"),
+            content: #localize("backup_local_failed_background_description")
+        )
+        DDLogNotice("Backup creation was aborted because the app was in the background for too long")
+    }
 
     private func itemState(for step: Step) -> ExportItem.State {
         let currentStep = currentPhase?.step
@@ -283,7 +313,7 @@ extension DataBackupProgress.Phase {
         switch self {
         case .userData, .contacts:
             .preparing
-        case .distributionLists, .groups, .cspNonces, .polls, .messages:
+        case .distributionLists, .groups, .cspNonces, .d2dNonces, .polls, .messages:
             .chats
         case .finalizing:
             .finalizing

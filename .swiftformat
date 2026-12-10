@@ -14,7 +14,6 @@
 --exclude SaltyRTC/**
 --exclude **/DerivedData
 --exclude Vendor/**
---exclude WebRTC**
 --exclude export/**
 --exclude SourcePackages/**
 

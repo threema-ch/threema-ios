@@ -21,6 +21,7 @@ final class MockDependencies {
     }
     
     let mockAudioSessionManager = MockAudioSessionManager()
+    let mockIdleTimer = MockGroupCallIdleTimer()
 
     func create() -> Dependencies {
         Dependencies(
@@ -35,7 +36,8 @@ final class MockDependencies {
             groupCallSessionHelper: mockGroupCallSessionHelper,
             groupCallBundleUtil: mockGroupCallBundleUtil,
             isRunningForScreenshots: false,
-            audioSessionManager: mockAudioSessionManager
+            audioSessionManager: mockAudioSessionManager,
+            idleTimer: mockIdleTimer
         )
     }
 }

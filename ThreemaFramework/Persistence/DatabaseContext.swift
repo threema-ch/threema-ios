@@ -102,10 +102,16 @@ public final class DatabaseContext: NSObject, DatabaseContextProtocol {
         
         let childContext =
             if inBackground {
-                ThreemaManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
+                ThreemaManagedObjectContext(
+                    concurrencyType: .privateQueueConcurrencyType,
+                    entityCryptoManager: main.entityCryptoManager
+                )
             }
             else {
-                ThreemaManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)
+                ThreemaManagedObjectContext(
+                    concurrencyType: .mainQueueConcurrencyType,
+                    entityCryptoManager: main.entityCryptoManager
+                )
             }
         
         childContext.mergePolicy = NSMergePolicy.mergeByPropertyStoreTrump

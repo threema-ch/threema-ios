@@ -3235,7 +3235,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Cancel replying."
           }
         },
@@ -15144,6 +15144,186 @@
         }
       }
     },
+    "app_migration_progress_message" : {
+      "comment" : "Body of the screen shown while the app updates its data after an app update. The placeholder is the app name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nechte prosím aplikaci %@ otevřenou, dokud nebude aktualizace dokončena. To může trvat několik minut, pokud máte dlouhou historii konverzací."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bitte lassen Sie %@ geöffnet, bis die Aktualisierung abgeschlossen ist. Je nach Umfang Ihrer Chatverläufe kann dies einige Minuten dauern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Please keep %@ open until the update is complete. This may take several minutes if you have a large chat history."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deje %@ abierto hasta que finalice la actualización. Puede tardar varios minutos si el historial de su chat es grande."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veuillez garder %@ ouvert jusqu'à la fin de la mise à jour. Cela peut prendre quelques minutes si l'historique de votre chat est long."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieni %@ aperta fino al termine dell'aggiornamento. Se la cronologia delle chat è molto lunga, potrebbero volerci diversi minuti."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncelleme tamamlanana kadar lütfen %@ uygulamasını açık tutun. Sohbet geçmişiniz genişse bu işlem birkaç dakika sürebilir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请保持 %@ 处于运行状态，直到更新完成为止。如果您的聊天记录较多，此过程可能需时几分钟。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請保持 %@ 一直開啟，直到更新完成為止。如果您的對話記錄較多，此過程可能需時幾分鐘。"
+          }
+        }
+      }
+    },
+    "app_migration_progress_step" : {
+      "comment" : "Progress of the update after an app update: the current step and the total number of steps.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Krok %1$lld z(e) %2$lld"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Schritt %1$lld von %2$lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Step %1$lld of %2$lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paso %1$lld de %2$lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Étape %1$lld sur %2$lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fase %1$lld di %2$lld"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adım %1$lld / %2$lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%1$lld步，共%2$lld步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第%1$lld步，共%2$lld步"
+          }
+        }
+      }
+    },
+    "app_migration_progress_title" : {
+      "comment" : "Title of the screen shown while the app updates its data after an app update. The placeholder is the app name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualizování aplikace %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ wird aktualisiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Updating %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizando %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour de %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiornamento di %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ güncelleniyor"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在更新 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在更新 %@"
+          }
+        }
+      }
+    },
     "app_migration_uncompleted" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18114,7 +18294,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Backup Center"
           }
         },
@@ -18192,7 +18372,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Save all your chats, messages, and media locally for a complete backup."
           }
         },
@@ -18270,7 +18450,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Local Data Backup"
           }
         },
@@ -18347,7 +18527,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Offline"
           }
         },
@@ -18425,7 +18605,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Securely store your Threema ID, contacts, and groups in the cloud for easy restore."
           }
         },
@@ -19467,7 +19647,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Backup Complete"
           }
         },
@@ -19545,7 +19725,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Your messages and media have been encrypted and saved securely."
           }
         },
@@ -19623,7 +19803,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Do not lock your screen or force-close the app."
           }
         },
@@ -19695,7 +19875,7 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Ihre Chats werden gesichert"
           }
         },
@@ -19767,13 +19947,13 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Backup wird abgeschlossen"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Finalizing backup"
           }
         },
@@ -19845,7 +20025,7 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Ihre Medien werden gesichert"
           }
         },
@@ -19917,7 +20097,7 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Backup wird vorbereitet"
           }
         },
@@ -19936,7 +20116,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Création de la sauvegarde"
+            "value" : "Préparation de la sauvegarde"
           }
         },
         "gsw-CH" : {
@@ -20012,13 +20192,13 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Backup wird erstellt"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Creating backup"
           }
         },
@@ -20095,7 +20275,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Included"
           }
         },
@@ -20172,7 +20352,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Not included"
           }
         },
@@ -20232,6 +20412,65 @@
         }
       }
     },
+    "backup_local_failed_background_description" : {
+      "comment" : "Description of the error message displayed when the backup creation was stopped because the app was in the background for too long.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Záloha byla zastavena, protože aplikace byla příliš dlouho otevřená na pozadí. Nedošlo ke ztrátě žádných dat. Mějte aplikaci otevřenou, dokud se záloha nedokončí."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Das Backup wurde abgebrochen, weil die App zu lange im Hintergrund war. Es sind keine Daten verloren gegangen. Lassen Sie die App geöffnet, bis das Backup abgeschlossen ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The backup was stopped because the app was in the background for too long. No data was lost. Keep the app open until the backup is complete."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha detenido la copia de seguridad porque la aplicación ha estado demasiado tiempo en segundo plano. No se ha perdido ningún dato. Deje la aplicación abierta hasta que finalice la copia de seguridad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sauvegarde a été interrompue, car l'application a été en arrière-plan pendant trop longtemps. Aucune donnée n'a été perdue. Gardez l'application ouverte jusqu'à la fin de la sauvegarde."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il backup si è interrotto perché l'app è rimasta in background troppo a lungo. Nessun dato è andato perso. Tieni l'app aperta fino al termine del backup."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama çok uzun süre arka planda kaldığı için yedekleme durduruldu. Veri kaybı yaşanmadı. Yedekleme tamamlanana kadar uygulamayı açık tutun."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由于本应用在后台运行时间过长，导致备份操作被中断。数据并未丢失。请保持本应用处于运行状态，直至备份完成为止。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由於本應用程式在背景執行時間過長，導致備份作業被中斷。資料並未遺失。請保持本應用程式一直開啟，直到備份完成為止。"
+          }
+        }
+      }
+    },
     "backup_local_failed_description" : {
       "comment" : "Description of the error message displayed when the backup creation fails.",
       "isCommentAutoGenerated" : true,
@@ -20250,7 +20489,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Your backup could not be completed. No data was lost."
           }
         },
@@ -20328,7 +20567,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Backup failed"
           }
         },
@@ -20406,7 +20645,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "This may take a few minutes depending on your backup size."
           }
         },
@@ -20484,7 +20723,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Manually save your chats, messages, and media on your device for full control and privacy. Keep your data safe and restore it when switching devices or recovering from a reset.\n\nBackups are stored only on your device and cannot be restored if the device is lost or damaged."
           }
         },
@@ -20628,7 +20867,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Create new recovery key?"
           }
         },
@@ -20706,7 +20945,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Create new key and backup"
           }
         },
@@ -20784,7 +21023,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Before removing this key from the app, make sure you’ve saved it safely.\n\nYou’ll still need it to restore backups encrypted with this key. If lost, those backups can’t be accessed.\n\nRemoving it here won’t invalidate the key and any saved copies will continue to work."
           }
         },
@@ -20856,7 +21095,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Remove recovery key from this device?"
           }
         },
@@ -20934,7 +21173,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Type the last digits of your recovery key to confirm you’ve saved it correctly."
           }
         },
@@ -21089,7 +21328,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Confirm your key"
           }
         },
@@ -21167,7 +21406,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "This password will be used to encrypt your backup and to restore the backup."
           }
         },
@@ -21238,7 +21477,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Never share this key with anyone."
           }
         },
@@ -21310,7 +21549,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Anyone with it can restore your encrypted backup and read your messages."
           }
         },
@@ -21382,7 +21621,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "I’ve saved my key"
           }
         },
@@ -21454,7 +21693,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Used for backup — %1$(date)@"
           }
         },
@@ -21526,7 +21765,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Important: This password cannot be recovered if lost. Store it securely in a password manager or write it down and keep it somewhere safe."
           }
         },
@@ -21592,7 +21831,7 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Ihre Chats werden wiederhergestellt"
           }
         },
@@ -21664,7 +21903,7 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Wiederherstellung wird abgeschlossen"
           }
         },
@@ -21736,7 +21975,7 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Ihre Medien werden wiederhergestellt"
           }
         },
@@ -21803,7 +22042,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Obnovení noncí"
+            "value" : "Obnovování noncí"
           }
         },
         "de" : {
@@ -21814,8 +22053,8 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Restoring nonces"
+            "state" : "translated",
+            "value" : "Restoring Nonces"
           }
         },
         "es" : {
@@ -21839,7 +22078,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ripristino dei nonce in corso"
+            "value" : "Ripristino dei nonce"
           }
         },
         "sk" : {
@@ -21875,7 +22114,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Obnovení anket"
+            "value" : "Obnovování anket"
           }
         },
         "de" : {
@@ -21886,8 +22125,8 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Restoring polls"
+            "state" : "translated",
+            "value" : "Restoring Polls"
           }
         },
         "es" : {
@@ -21911,7 +22150,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ripristino dei sondaggi in corso"
+            "value" : "Ripristino dei sondaggi"
           }
         },
         "sk" : {
@@ -21952,7 +22191,7 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Wiederherstellung wird vorbereitet"
           }
         },
@@ -22019,7 +22258,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Obnovení uživatelských dat"
+            "value" : "Obnovování uživatelských dat"
           }
         },
         "de" : {
@@ -22030,8 +22269,8 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Restoring user data"
+            "state" : "translated",
+            "value" : "Restoring User Data"
           }
         },
         "es" : {
@@ -22102,7 +22341,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Choose what to include in your encrypted backup."
           }
         },
@@ -22174,7 +22413,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Include media"
           }
         },
@@ -22246,7 +22485,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "PDFs, attachments and shared files"
           }
         },
@@ -22318,7 +22557,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Photos, videos and audio"
           }
         },
@@ -22390,7 +22629,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "All photos sent and received"
           }
         },
@@ -22462,7 +22701,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "These are always backed up."
           }
         },
@@ -22534,7 +22773,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Always included"
           }
         },
@@ -22606,7 +22845,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "All videos shared in chats"
           }
         },
@@ -22678,7 +22917,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Including media increases backup size but preserves the full chat experience."
           }
         },
@@ -22750,7 +22989,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Text, captions, reactions & metadata"
           }
         },
@@ -22822,7 +23061,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Your previous settings are pre-selected."
           }
         },
@@ -22894,7 +23133,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Start Backup"
           }
         },
@@ -22966,7 +23205,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Audio recordings from chats"
           }
         },
@@ -23038,7 +23277,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Backup location"
           }
         },
@@ -23229,7 +23468,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Backup Settings"
           }
         },
@@ -23301,7 +23540,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Backup size"
           }
         },
@@ -23373,7 +23612,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Last backup: %@"
           }
         },
@@ -36585,7 +36824,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "This user’s ID and nickname will be reported to Threema along with your ID. No message content or other personal information will be shared, and this user will not be notified."
           }
         },
@@ -36795,7 +37034,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "This group’s ID, the number of members, and the ID and nickname of the group creator will be reported to Threema along with your ID. No message content or other personal information will be shared, and no one in the group will be notified."
           }
         },
@@ -49702,7 +49941,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Generate a new key for future backups"
           }
         },
@@ -50568,7 +50807,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Data Backup"
           }
         },
@@ -59233,7 +59472,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Documents and files"
           }
         },
@@ -67966,7 +68205,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Encrypting with"
           }
         },
@@ -69205,6 +69444,12 @@
     "enter_license_onprem_config_invalid" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neplatná konfigurace. Kontaktujte prosím svého administrátora aplikace %@."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -69216,12 +69461,54 @@
             "state" : "translated",
             "value" : "Invalid configuration. Please contact your %@ administrator."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuración no válida. Póngase en contacto con su administrador de %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuration non valide. Veuillez contacter votre administrateur %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurazione non valida. Contatta l'amministratore di %@."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geçersiz yapılandırma. Lütfen %@ yöneticinizle iletişime geçin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配置为无效。请联系您的 %@ 管理员。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配置為無效。請聯絡您的 %@ 管理員。"
+          }
         }
       }
     },
     "enter_license_onprem_config_unavailable" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nezdařilo se načíst konfiguraci ze serveru. Zkuste to prosím znovu později, nebo kontaktujte svého administrátora aplikace %@."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -69233,12 +69520,54 @@
             "state" : "translated",
             "value" : "The configuration could not be loaded from the server. Please try again later or contact your %@ administrator."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido cargar la configuración del servidor. Inténtelo de nuevo más tarde o póngase en contacto con su administrador de %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La configuration n'a pas pu être chargée depuis le serveur. Veuillez réessayer plus tard ou contacter votre administrateur %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile caricare la configurazione dal server. Riprova più tardi o contatta l'amministratore di %@."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yapılandırma sunucudan yüklenemedi. Lütfen daha sonra tekrar deneyin veya %@ yöneticinizle iletişime geçin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法从服务器加载配置。请稍后再试，或联系您的 %@ 管理员。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法從伺服器載入設定。請稍後再試，或聯絡您的 %@ 管理員。"
+          }
         }
       }
     },
     "enter_license_onprem_credentials_invalid" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nesprávné přihlašovací údaje. Kontaktujte prosím svého administrátora aplikace %@."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -69249,6 +69578,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Wrong credentials. Please contact your %@ administrator."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credenciales incorrectas. Póngase en contacto con su administrador de %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Identifiants erronés. Veuillez contacter votre administrateur %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Credenziali errate. Contatta l'amministratore di %@."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hatalı kimlik bilgileri. Lütfen %@ yöneticinizle iletişime geçin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "凭证错误。请联系您的 %@ 管理员。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "憑證錯誤。請聯絡您的 %@ 管理員。"
           }
         }
       }
@@ -69375,6 +69740,12 @@
     "enter_license_onprem_version_unsupported" : {
       "extractionState" : "manual",
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verze není podporována. Kontaktujte prosím svého administrátora aplikace %@."
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -69385,6 +69756,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Version not supported. Please contact your %@ administrator."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión no admitida. Póngase en contacto con su administrador de %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version incompatible. Veuillez contacter votre administrateur %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versione non supportata. Contatta l'amministratore di %@."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sürüm desteklenmiyor. Lütfen %@ yöneticinizle iletişime geçin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支持此应用版本。请联系您的 %@ 管理员。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支援此程式版本。請聯絡您的 %@ 管理員。"
           }
         }
       }
@@ -70002,7 +70409,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Enter your recovery key"
           }
         },
@@ -70079,7 +70486,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Enter the recovery key that was provided when you created this backup. This key is required to restore your backup."
           }
         },
@@ -72418,7 +72825,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Exclude media"
           }
         },
@@ -75408,7 +75815,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "e.g."
           }
         },
@@ -78280,7 +78687,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Free up space"
           }
         },
@@ -95195,7 +95602,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Last Backup"
           }
         },
@@ -95427,7 +95834,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "App not ready. Please try again."
           }
         },
@@ -96210,7 +96617,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Let’s get started"
           }
         },
@@ -99890,7 +100297,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Do you really want to remove your %1$(appname)@ ID and all your data?"
           }
         },
@@ -106269,7 +106676,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer de cet appareil le message contenant cet élément multimédia ?"
+            "value" : "Supprimer le message contenant ce fichier multimédia de cet appareil ?"
           }
         },
         "gsw-CH" : {
@@ -106281,7 +106688,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vuoi eliminare da questo dispositivo il messaggio contenente questo contenuto multimediale?"
+            "value" : "Vuoi eliminare da questo dispositivo il messaggio con questo elemento multimediale?"
           }
         },
         "sk" : {
@@ -106341,7 +106748,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer de cet appareil les messages contenant les éléments multimédias sélectionnés ?"
+            "value" : "Supprimer les messages contenant les fichiers multimédias sélectionnés de cet appareil ?"
           }
         },
         "gsw-CH" : {
@@ -106353,7 +106760,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vuoi eliminare da questo dispositivo i messaggi che contengono i contenuti multimediali selezionati?"
+            "value" : "Vuoi eliminare da questo dispositivo i messaggi con gli elementi multimediali selezionati?"
           }
         },
         "sk" : {
@@ -106378,6 +106785,390 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在此裝置中刪除包括所選媒體檔案中的訊息嗎？"
+          }
+        }
+      }
+    },
+    "media_browser_footer_label_files" : {
+      "comment" : "Number of files at the end of the media browser files list, e.g. 100 Files.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "bg" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld File"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              }
+            }
+          }
+        },
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld soubor"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld souborů"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%ld Datei"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%ld Dateien"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%ld File"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "needs_review",
+                  "value" : "%ld Files"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld archivo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld archivos"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld fichier"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld fichiers"
+                }
+              }
+            }
+          }
+        },
+        "gsw-CH" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld File"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              }
+            }
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld file"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld file"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              }
+            }
+          }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld File"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              }
+            }
+          }
+        },
+        "pl" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld File"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld File"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld File"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              }
+            }
+          }
+        },
+        "sk" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld File"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              }
+            }
+          }
+        },
+        "tr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld Dosya"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld Dosyalar"
+                }
+              }
+            }
+          }
+        },
+        "uk" : {
+          "variations" : {
+            "plural" : {
+              "few" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld File"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "new",
+                  "value" : "%ld Files"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld个文件"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%ld個檔案"
+                }
+              }
+            }
           }
         }
       }
@@ -106530,7 +107321,7 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%ld elementi multimediali"
+                  "value" : "%ld elemento multimediale"
                 }
               },
               "other" : {
@@ -106977,7 +107768,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Contenuto multimediale"
+            "value" : "Contenuti multimediali"
           }
         },
         "sk" : {
@@ -110924,7 +111715,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Message not found"
           }
         },
@@ -128099,13 +128890,13 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Und %ld andere reagierten auf:"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "And %ld others reacted to:"
           }
         },
@@ -128170,13 +128961,13 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Und %@ reagierten auf:"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "And %@ reacted to:"
           }
         },
@@ -128241,13 +129032,13 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%1$@ +%2$ld"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%1$@ +%2$ld"
           }
         },
@@ -128313,13 +129104,13 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%1$@ und %2$ld andere reagierten auf:"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%1$@ and %2$ld others reacted to:"
           }
         },
@@ -128385,13 +129176,13 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%1$@ reagierte mit %2$@ auf:"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%1$@ reacted %2$@ to:"
           }
         },
@@ -128457,13 +129248,13 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%1$@ und %2$@ reagierten auf:"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%1$@ and %2$@ reacted to:"
           }
         },
@@ -128529,13 +129320,13 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Reagierte mit %@ auf:"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Reacted %@ to:"
           }
         },
@@ -128560,7 +129351,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ha reagito %@ a:"
+            "value" : "Ha reagito con %@ a:"
           }
         },
         "sk" : {
@@ -128839,13 +129630,13 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Neue Reaktion erhalten"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "New reaction received"
           }
         },
@@ -131416,7 +132207,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Not enough storage"
           }
         },
@@ -131948,6 +132739,242 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自動儲存多媒體失敗"
+          }
+        }
+      }
+    },
+    "notification_backup_local_aborted_body" : {
+      "comment" : "Body of the notification shown when creating a backup was stopped because the app was in the background for too long.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplikace byla příliš dlouho otevřená na pozadí. Otevřete ji znovu a zahajte zálohu od začátku."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die App war zu lange im Hintergrund. Öffnen Sie die App und starten Sie das Backup erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The app was in the background for too long. Open the app and start the backup again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La aplicación ha estado demasiado tiempo en segundo plano. Abra la aplicación e inicie la copia de seguridad de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'application a été en arrière-plan pendant trop longtemps. Ouvrez l'application et redémarrez la sauvegarde."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'app è rimasta in background troppo a lungo. Aprila e riavvia il backup."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama çok uzun süre arka planda kaldı. Uygulamayı açın ve yedeklemeyi yeniden başlatın."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本应用在后台运行时间过长。请先打开本应用，并重新开始备份。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本應用程式在背景執行時間過長。請先開啟本應用程式，並重新開始備份。"
+          }
+        }
+      }
+    },
+    "notification_backup_local_aborted_title" : {
+      "comment" : "Title of the notification shown when creating a backup was stopped because the app was in the background for too long.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Záloha byla zastavena"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Backup abgebrochen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup Stopped"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia de seguridad detenida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegarde interrompue"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup interrotto"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yedekleme Durduruldu"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份被中断"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "備份被中斷"
+          }
+        }
+      }
+    },
+    "notification_backup_local_restore_aborted_body" : {
+      "comment" : "Body of the notification shown when restoring a backup was stopped because the app was in the background for too long.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplikace byla příliš dlouho otevřená na pozadí. Otevřete ji znovu, abyste obnovili vaši zálohu."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die App war zu lange im Hintergrund. Öffnen Sie die App, um Ihr Backup erneut wiederherzustellen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The app was in the background for too long. Open the app to restore your backup again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La aplicación ha estado demasiado tiempo en segundo plano. Abra la aplicación para restaurar la copia de seguridad de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'application a été en arrière-plan pendant trop longtemps. Ouvrez l'application pour à nouveau restaurer votre sauvegarde."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'app è rimasta in background troppo a lungo. Aprila per riprovare a ripristinare il backup."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama çok uzun süre arka planda kaldı. Yedeklemeyi yeniden geri yüklemek için uygulamayı açın."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本应用在后台运行时间过长。请先打开本应用，重新恢复您的备份。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本應用程式在背景執行時間過長。請先開啟本應用程式，再次還原您的備份。"
+          }
+        }
+      }
+    },
+    "notification_backup_local_restore_aborted_title" : {
+      "comment" : "Title of the notification shown when restoring a backup was stopped because the app was in the background for too long.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obnovení bylo zastaveno"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wiederherstellung abgebrochen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore Stopped"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restauración detenida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restauration interrompue"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripristino interrotto"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geri Yükleme Durduruldu"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复被中断"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還原被中斷"
           }
         }
       }
@@ -134451,7 +135478,7 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%1$@ an %2$@"
           }
         },
@@ -134470,7 +135497,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ à %2$@"
+            "value" : "%1$@ dans %2$@"
           }
         },
         "gsw-CH" : {
@@ -134482,7 +135509,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ a %2$@"
+            "value" : "%1$@ nel gruppo %2$@"
           }
         },
         "ja" : {
@@ -135393,7 +136420,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Playback failed"
           }
         },
@@ -135707,7 +136734,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Recording paused"
           }
         },
@@ -139926,7 +140953,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Please check your Internet connection and try again. If the problem persists, please contact our support team."
           }
         },
@@ -140002,7 +141029,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Unable to Set Up %1$(app_name)@ ID"
           }
         },
@@ -141032,7 +142059,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Online"
           }
         },
@@ -147891,13 +148918,13 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Private Reaktion"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Private Reaction"
           }
         },
@@ -154218,13 +155245,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此二维码可用于验证联系人身份。使用方法：前往 “个人资料” >“ 扫描身份” 。"
+            "value" : "此二维码可用于验证联系人身份。如要验证身份，请先前往 “个人资料” ，然后点击右上角的按钮。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此二維碼可用於驗證聯絡人身份。使用方法：前往「個人資料」>「掃描身份」。"
+            "value" : "此二維碼可用於驗證聯絡人身份。如要驗證身份，請先前往「個人檔案」，然後按一下右上角的按鈕。"
           }
         }
       }
@@ -155759,7 +156786,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Reaction could not be sent."
           }
         },
@@ -156664,7 +157691,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Recovery Key"
           }
         },
@@ -157223,7 +158250,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Reply"
           }
         },
@@ -158967,7 +159994,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Restore different types of backups"
           }
         },
@@ -159045,7 +160072,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Data Backup"
           }
         },
@@ -159581,6 +160608,65 @@
         }
       }
     },
+    "restoring_backup_close_app_button" : {
+      "comment" : "Button shown when restoring a backup failed after some of its data was already restored. Closes the app.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zavřít aplikaci"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "App schliessen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Close App"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar aplicación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermer l'application"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiudi l'app"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulamayı Kapat"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭应用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉應用程式"
+          }
+        }
+      }
+    },
     "restoring_backup_complete_message" : {
       "comment" : "Message displayed when the backup restoration is complete.",
       "isCommentAutoGenerated" : true,
@@ -159599,7 +160685,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "The app is ready to be used!"
           }
         },
@@ -159659,6 +160745,124 @@
         }
       }
     },
+    "restoring_backup_failed_background_message" : {
+      "comment" : "Message displayed when restoring a backup was stopped because the app was in the background for too long, before any of its data was restored.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obnovení bylo zastaveno, protože aplikace byla příliš dlouho otevřená na pozadí. Zkuste to znovu a mějte aplikaci otevřenou, dokud se obnovení nedokončí."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die Wiederherstellung wurde abgebrochen, weil die App zu lange im Hintergrund war. Versuchen Sie es erneut und lassen Sie die App geöffnet, bis die Wiederherstellung abgeschlossen ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The restore was stopped because the app was in the background for too long. Try again and keep the app open until the restore is complete."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha detenido la restauración porque la aplicación ha estado demasiado tiempo en segundo plano. Inténtelo de nuevo y deje la aplicación abierta hasta que finalice la restauración."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La restauration a été interrompue, car l'application a été en arrière-plan pendant trop longtemps. Réessayez, et gardez l'application ouverte jusqu'à la fin de la restauration."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ripristino si è interrotto perché l'app è rimasta in background troppo a lungo. Riprova e tieni l'app aperta fino al termine del ripristino."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama çok uzun süre arka planda kaldığı için geri yükleme işlemi durduruldu. Lütfen tekrar deneyin ve geri yükleme tamamlanana kadar uygulamayı açık tutun."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由于本应用在后台运行时间过长，导致恢复操作被中断。请重试，并保持本应用处于打开状态，直至恢复完成为止。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由於本應用程式在背景執行時間過長，導致還原作業被中斷。請再試一次，並保持本應用程式一直開啟，直到還原完成為止。"
+          }
+        }
+      }
+    },
+    "restoring_backup_failed_background_restart_message" : {
+      "comment" : "Message displayed when restoring a backup was stopped because the app was in the background for too long, after some of its data was already restored. The restored data is removed when the app is opened again.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obnovení bylo zastaveno, protože aplikace byla příliš dlouho otevřená na pozadí. Vaše záloha proto byla obnovena pouze částečně. Zavřete aplikace a znovu ji otevřete, aby se odstranila obnovená data, poté zahajte obnovení znovu a mějte aplikaci otevřenou, dokud se obnovení nedokončí."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die Wiederherstellung wurde abgebrochen, weil die App zu lange im Hintergrund war. Ihr Backup konnte daher nur teilweise wiederhergestellt werden. Schliessen Sie die App und öffnen Sie sie erneut, um die wiederhergestellten Daten zu entfernen. Starten Sie danach die Wiederherstellung erneut und lassen Sie die App geöffnet, bis sie abgeschlossen ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "The restore was stopped because the app was in the background for too long, so your backup could only be partially restored. Close the app and open it again to remove the restored data, then start the restore again and keep the app open until it is complete."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha detenido la restauración porque la aplicación ha estado demasiado tiempo en segundo plano, por lo que su copia de seguridad solo se ha podido restaurar parcialmente. Cierre la aplicación y vuelva a abrirla para eliminar los datos restaurados, luego inicie la restauración de nuevo y deje la aplicación abierta hasta que finalice."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La restauration a été interrompue, car l'application était en arrière-plan pendant trop longtemps. Votre sauvegarde n'a donc pu être restaurée qu'en partie. Fermez l'application et rouvrez-la pour supprimer les données restaurées, puis redémarrez la restauration et gardez l'application ouverte jusqu'à ce qu'elle soit terminée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ripristino si è interrotto perché l'app è rimasta in background troppo a lungo. È stata ripristinata solo una parte del backup. Chiudi e riapri l'app per eliminare i dati già ripristinati, poi avvia di nuovo il ripristino e tieni l'app aperta fino al termine."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama çok uzun süre arka planda kaldığı için geri yükleme işlemi durduruldu; bu nedenle yedeklemeniz yalnızca kısmen geri yüklenebildi. Geri yüklenen verileri kaldırmak için uygulamayı kapatıp yeniden açın, ardından geri yükleme işlemini tekrar başlatın ve işlem tamamlanana kadar uygulamayı açık tutun."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由于本应用在后台运行时间过长，导致恢复操作被中断，因此只能恢复部分备份数据。请先关闭本应用并重新打开，以清除已恢复的数据；然后重新开始恢复操作，并保持应用处于打开状态，直至恢复完成为止。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由於本應用程式在背景執行時間過長，導致還原作業被中斷，因此僅能還原部分備份資料。請先關閉本應用程式後重新開啟，以清除已還原的資料；然後再次開始還原作業，並保持應用程式開啟，直到還原完成為止。"
+          }
+        }
+      }
+    },
     "restoring_backup_failed_message" : {
       "comment" : "Message displayed when restoring a backup fails.",
       "isCommentAutoGenerated" : true,
@@ -159677,7 +160881,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "We couldn’t restore your backup. This may be due to a corrupted file, incorrect key, or insufficient storage space."
           }
         },
@@ -159737,6 +160941,65 @@
         }
       }
     },
+    "restoring_backup_failed_restart_message" : {
+      "comment" : "Message displayed when restoring a backup fails after some of its data was already restored. The restored data is removed when the app is opened again.",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaši zálohu se podařilo obnovit pouze částečně. Zavřete aplikaci a znovu ji otevřete, aby se odstranila obnovená data, a poté zahajte obnovení znovu."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ihr Backup konnte nur teilweise wiederhergestellt werden. Schliessen Sie die App und öffnen Sie sie erneut, um die wiederhergestellten Daten zu entfernen. Starten Sie danach die Wiederherstellung erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Your backup could only be partially restored. Close the app and open it again to remove the restored data, then start the restore again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Su copia de seguridad solo se ha podido restaurar parcialmente. Cierre la aplicación y vuelva a abrirla para eliminar los datos restaurados, luego inicie la restauración de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre sauvegarde n'a pu être restaurée qu'en partie. Fermez l'application et rouvrez-la pour supprimer les données restaurées, puis redémarrez la restauration."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È stata ripristinata solo una parte del backup. Chiudi e riapri l'app per eliminare i dati già ripristinati, poi avvia di nuovo il ripristino."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yedeğiniz yalnızca kısmen geri yüklenebildi. Geri yüklenen verileri kaldırmak için uygulamayı kapatıp yeniden açın, ardından geri yükleme işlemini tekrar başlatın."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只能恢复部分备份数据。请先关闭本应用并重新打开，以清除已恢复的数据，然后重新开始恢复操作。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "僅能還原部分備份資料。請先關閉本應用程式後重新開啟，以清除已還原的資料；然後再次開始還原作業。"
+          }
+        }
+      }
+    },
     "restoring_backup_not_on_device" : {
       "comment" : "Error shown when a data backup picked from iCloud Drive or another file provider has not been downloaded to the device.",
       "localizations" : {
@@ -159754,7 +161017,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "This backup isn’t downloaded to your device. Open it in the Files app to download it, then try again."
           }
         },
@@ -159832,7 +161095,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Restoring Complete"
           }
         },
@@ -160066,7 +161329,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Restoring Backup"
           }
         },
@@ -161557,7 +162820,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Protected data is not available. Please unlock your device."
           }
         },
@@ -194767,13 +196030,13 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Wenn aktiviert, werden Sie über Emoji-Reaktionen auf Ihre Nachrichten benachrichtigt."
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "When activated, you will get notified about emoji reactions to your messages."
           }
         },
@@ -194798,7 +196061,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una volta attivata, riceverai una notifica relativa alle reazioni con emoji ai tuoi messaggi."
+            "value" : "Se attivi questa opzione, riceverai notifiche per le reazioni con emoji ai tuoi messaggi."
           }
         },
         "sk" : {
@@ -194838,13 +196101,13 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "In Gruppenchats"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "In Group Chats"
           }
         },
@@ -194909,13 +196172,13 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Benachrichtigungen über Emoji-Reaktionen"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Emoji Reaction Notifications"
           }
         },
@@ -194980,13 +196243,13 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "In Einzelchats"
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "In Single Chats"
           }
         },
@@ -194999,7 +196262,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dans les conversations simples"
+            "value" : "Dans les conversations individuelles"
           }
         },
         "gsw-CH" : {
@@ -195011,7 +196274,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nelle chat singole"
+            "value" : "Nelle chat individuali"
           }
         },
         "sk" : {
@@ -209967,7 +211230,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Done"
           }
         },
@@ -210045,7 +211308,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Failed"
           }
         },
@@ -210123,7 +211386,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "In progress"
           }
         },
@@ -210201,7 +211464,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Waiting…"
           }
         },
@@ -211706,7 +212969,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Step %1$ld of %2$ld"
           }
         },
@@ -221227,7 +222490,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Videos"
           }
         },
@@ -221305,7 +222568,7 @@
         },
         "en" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Voice messages"
           }
         },

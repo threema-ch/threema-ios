@@ -165,127 +165,128 @@ struct NonceProviderTests {
         #expect(duration < 5.0)
     }
 
-    // MARK: - GetMany tests
+    // MARK: - GetIterator tests
 
-    @Test func testGetManyReturnsFirstBatch() throws {
+    @Test func testGetIteratorReturnsFirstBatch() throws {
         let sut = makeSUT(batchSize: 5)
 
         let all = makeBatch(5)
 
         try sut.addMany(hashedNonces: all)
 
-        let result = try sut.getMany(batchIndex: 0)
+        let iterator = try sut.getIterator()
+        let result = try iterator.next()
 
         #expect(result == all)
     }
 
-    @Test func testGetManyReturnsMiddleBatch() throws {
+    @Test func testGetIteratorReturnsMiddleBatch() throws {
         let sut = makeSUT(batchSize: 5)
 
         let all = makeBatch(15)
 
         try sut.addMany(hashedNonces: all)
 
-        let result = try sut.getMany(batchIndex: 1)
+        let iterator = try sut.getIterator()
+        _ = try iterator.next()
+        let result = try iterator.next()
+
         let expected = Array(all[5..<10])
 
         #expect(result == expected)
     }
 
-    @Test func testGetManyReturnsLastPartialBatch() throws {
+    @Test func testGetIteratorReturnsLastPartialBatch() throws {
         let sut = makeSUT(batchSize: 5)
 
         let all = makeBatch(13)
 
         try sut.addMany(hashedNonces: all)
 
-        let result = try sut.getMany(batchIndex: 2)
+        let iterator = try sut.getIterator()
+        _ = try iterator.next()
+        _ = try iterator.next()
+        let result = try iterator.next()
         let expected = Array(all[10..<13])
 
         #expect(result == expected)
     }
 
-    @Test func testGetManyReturnsEmptyWhenStorageIsEmpty() throws {
-        let sut = makeSUT()
+    @Test func testGetIteratorReturnsNilWhenStorageIsEmpty() throws {
+        let sut = makeSUT(batchSize: defaultBatchSize)
 
-        let result = try sut.getMany(batchIndex: 0)
+        let result = try sut.getIterator().next()
 
-        #expect(result.isEmpty)
+        #expect(result == nil)
     }
 
-    @Test func testGetManyWithBatchIndexOutOfRangeReturnsEmpty() throws {
+    @Test func testGetIteratorWithBatchIndexOutOfRangeReturnsNil() throws {
         let sut = makeSUT(batchSize: 5)
 
         let all = makeBatch(15)
 
         try sut.addMany(hashedNonces: all)
 
-        let result = try sut.getMany(batchIndex: 10)
+        let iterator = try sut.getIterator()
+        _ = try iterator.next()
+        _ = try iterator.next()
+        _ = try iterator.next()
+        let result = try iterator.next()
 
-        #expect(result.isEmpty)
+        #expect(result == nil)
     }
 
-    @Test func testGetManyRespectsBatchSizeLimit() throws {
+    @Test func testGetIteratorRespectsBatchSizeLimit() throws {
         let sut = makeSUT(batchSize: 5)
 
         let all = makeBatch(5)
 
         try sut.addMany(hashedNonces: all)
 
-        let result = try sut.getMany(batchIndex: 0)
+        let result = try sut.getIterator().next()
 
-        #expect(result.count <= 5)
+        #expect(try #require(result).count == 5)
     }
 
-    @Test func testGetManyBatchesDoNotOverlap() throws {
+    @Test func testGetIteratorBatchesDoNotOverlap() throws {
         let sut = makeSUT(batchSize: 5)
 
         let all = makeBatch(10)
 
         try sut.addMany(hashedNonces: all)
 
-        let b1 = try sut.getMany(batchIndex: 0)
-        let b2 = try sut.getMany(batchIndex: 1)
+        let iterator = try sut.getIterator()
+        let b1 = try #require(try iterator.next())
+        let b2 = try #require(try iterator.next())
 
         let overlap = Set(b1).intersection(Set(b2))
 
         #expect(overlap.isEmpty)
     }
 
-    @Test func testGetManyIsDeterministicAcrossCalls() throws {
+    @Test func testGetIteratorIsDeterministicAcrossCalls() throws {
         let sut = makeSUT(batchSize: 5)
 
         let all = makeBatch(5)
 
         try sut.addMany(hashedNonces: all)
 
-        let a = try sut.getMany(batchIndex: 0)
-        let b = try sut.getMany(batchIndex: 0)
+        let a = try sut.getIterator().next()
+        let b = try sut.getIterator().next()
 
         #expect(a == b)
     }
 
-    @Test func testGetManyWithSingleNonce() throws {
+    @Test func testGetIteratorWithSingleNonce() throws {
         let sut = makeSUT(batchSize: 5)
 
         let nonce = HashedNonce(repeating: 0x11, count: 32)
 
         try sut.addMany(hashedNonces: [nonce])
 
-        let result = try sut.getMany(batchIndex: 0)
+        let result = try sut.getIterator().next()
 
-        #expect(result.count == 1)
-    }
-
-    @Test func testGetManyWithBatchIndexOverflowThrows() throws {
-        let sut = makeSUT()
-
-        let batchSize = defaultBatchSize
-        let max = UInt64(Int.max / batchSize)
-
-        #expect(throws: ProviderError.self) {
-            _ = try sut.getMany(batchIndex: max + 1)
-        }
+        #expect(try #require(result).count == 1)
     }
 
     // MARK: - Concurrency tests
@@ -310,7 +311,7 @@ struct NonceProviderTests {
         #expect(try sut.has(hashedNonce: sample))
     }
 
-    @Test func testConcurrentGetManyCallsDifferentBatches() async throws {
+    @Test func testConcurrentGetIteratorCallsDifferentBatches() async throws {
         let sut = makeSUT(batchSize: 80)
 
         let total = makeBatch(240)
@@ -319,10 +320,12 @@ struct NonceProviderTests {
 
         var results: [Int: [HashedNonce]] = [:]
 
+        let iterator = try sut.getIterator()
+
         try await withThrowingTaskGroup(of: (Int, [HashedNonce]).self) { group in
             for i in 0..<3 {
                 group.addTask {
-                    try (i, sut.getMany(batchIndex: UInt64(i)))
+                    try (i, #require(try iterator.next()))
                 }
             }
 

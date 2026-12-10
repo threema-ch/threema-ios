@@ -1,5 +1,6 @@
 import Foundation
 import ThreemaFramework
+import WebRTC
 
 let MIN_SPARE_VALIDITY: TimeInterval = 3600
 

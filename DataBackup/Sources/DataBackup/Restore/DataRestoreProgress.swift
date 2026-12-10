@@ -10,6 +10,7 @@ public struct DataRestoreProgress: Equatable, Hashable, Sendable {
         case distributionLists
         case groups
         case cspNonces
+        case d2dNonces
         case polls
         case messages
 
@@ -44,6 +45,9 @@ public struct DataRestoreProgress: Equatable, Hashable, Sendable {
 
         case .cspNonces:
             self.init(phase: .cspNonces)
+
+        case .d2dNonces:
+            self.init(phase: .d2dNonces)
 
         case .polls:
             self.init(phase: .polls)

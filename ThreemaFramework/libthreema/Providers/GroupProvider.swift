@@ -10,95 +10,18 @@ final class GroupProvider: libthreemaSwift.GroupProvider {
     private let userIdentity: ThreemaIdentity
     private nonisolated(unsafe) let pushSettingManager: any PushSettingManagerProtocol
     private nonisolated(unsafe) let entityManager: EntityManager
+    private let batchSize: Int
 
     init(
         userIdentity: ThreemaIdentity,
         pushSettingManager: any PushSettingManagerProtocol,
-        entityManager: EntityManager
+        entityManager: EntityManager,
+        batchSize: Int = 8
     ) {
         self.userIdentity = userIdentity
         self.pushSettingManager = pushSettingManager
         self.entityManager = entityManager
-    }
-
-    func isPartOfAnyGroup(
-        identity: LibthreemaThreemaID,
-        filter: libthreemaSwift.GroupMembershipFilter
-    ) throws -> Bool {
-        // 1. If identity is the user’s Threema ID, return ProviderError::InvalidParameter.
-        try userIdentity.throwIsEqual(to: identity)
-
-        // 2. Return whether identity is part¹ of a group matching filter (see GroupMembershipFilter for more details).
-        return switch filter {
-        case .any:
-            entityManager.performAndWait {
-                self.entityManager.entityFetcher.allGroupEntities()?.count ?? 0 > 0
-            }
-        case .onlyActive:
-            entityManager.performAndWait {
-                self.entityManager.entityFetcher.activeGroupEntities()?.count ?? 0 > 0
-            }
-        }
-    }
-    
-    func get(identity: LibthreemaGroupIdentity) throws -> libthreemaSwift.Group? {
-        throw ProviderError.ContractViolation("Not implemented yet")
-    }
-
-    func getIdentities() throws -> Set<LibthreemaGroupIdentity> {
-        try entityManager.performAndWait {
-            guard let groupEntities = self.entityManager.entityFetcher.allGroupEntities() else {
-                throw GroupProviderError.loadGroupEntitiesFailed
-            }
-
-            return try Set(groupEntities.map {
-                try LibthreemaGroupIdentity(
-                    // swiftformat:disable:next acronyms
-                    groupId: $0.groupID.littleEndian(),
-                    creatorIdentity: LibthreemaThreemaID($0.groupCreator ?? self.userIdentity.rawValue)
-                )
-            })
-        }
-    }
-    
-    func getWithProfilePicture(identity: LibthreemaGroupIdentity) throws -> libthreemaSwift.GroupWithProfilePicture? {
-        try entityManager.performAndWait {
-            guard let groupEntity = self.entityManager.entityFetcher.groupEntity(
-                for: GroupIdentity(libthreemaGroupIdentity: identity),
-                myIdentity: self.userIdentity.rawValue
-            ) else {
-                return nil
-            }
-
-            let conversationEntity = self.entityManager.entityFetcher.conversationEntity(
-                for: GroupIdentity(libthreemaGroupIdentity: identity),
-                myIdentity: self.userIdentity.rawValue
-            )
-
-            let libthreemaGroup = try LibthreemaGroup(
-                groupEntity: groupEntity,
-                conversationEntity: conversationEntity,
-                userIdentity: self.userIdentity,
-                pushSettingManager: self.pushSettingManager
-            )
-
-            let profilePicture: ProfilePicture? =
-                if let imageData = conversationEntity?.groupImage?.data {
-                    ProfilePicture(mediaType: .jpeg, data: imageData)
-                }
-                else {
-                    nil
-                }
-
-            return libthreemaSwift.GroupWithProfilePicture(
-                group: libthreemaGroup,
-                profilePicture: profilePicture
-            )
-        }
-    }
-    
-    func has(identity: LibthreemaGroupIdentity) throws -> Bool {
-        throw ProviderError.ContractViolation("Not implemented yet")
+        self.batchSize = batchSize
     }
 
     func addWithProfilePicture(groups: [libthreemaSwift.GroupWithProfilePicture]) throws {
@@ -157,7 +80,7 @@ final class GroupProvider: libthreemaSwift.GroupProvider {
             throw error
         }
     }
-    
+
     func setProfilePicture(identity: libthreemaSwift.GroupIdentity, profilePicture: libthreemaSwift.ProfilePicture?) throws {
         do {
             try entityManager.performAndWaitSave {
@@ -198,6 +121,146 @@ final class GroupProvider: libthreemaSwift.GroupProvider {
 
     func update(updates: [libthreemaSwift.GroupUpdate]) throws {
         throw ProviderError.ContractViolation("Not implemented yet")
+    }
+
+    func get(identity: LibthreemaGroupIdentity) throws -> libthreemaSwift.Group? {
+        throw ProviderError.ContractViolation("Not implemented yet")
+    }
+
+    func getIdentities() throws -> Set<LibthreemaGroupIdentity> {
+        try entityManager.performAndWait {
+            guard let groupEntities = self.entityManager.entityFetcher.allGroupEntities() else {
+                throw GroupProviderError.loadGroupEntitiesFailed
+            }
+
+            return try Set(groupEntities.map {
+                try LibthreemaGroupIdentity(
+                    // swiftformat:disable:next acronyms
+                    groupId: $0.groupID.littleEndian(),
+                    creatorIdentity: LibthreemaThreemaID($0.groupCreator ?? self.userIdentity.rawValue)
+                )
+            })
+        }
+    }
+    
+    func getIterator() throws -> any libthreemaSwift.GroupIterator {
+        GroupIterator(groupProvider: self, batchSize: batchSize)
+    }
+
+    private final class GroupIterator: libthreemaSwift.GroupIterator, @unchecked Sendable {
+        private let groupProvider: GroupProvider
+        private let batchSize: Int
+
+        @Atomic private var batchIndex: Int = 0
+
+        init(groupProvider: GroupProvider, batchSize: Int) {
+            self.groupProvider = groupProvider
+            self.batchSize = batchSize
+        }
+
+        /// Deterministically partitions the stored groups into non-empty,
+        /// incrementally zero-based batches and returns the batch.
+        ///
+        /// Batches must not overlap between calls. The surrounding protocol guarantees
+        /// that this method is used only in an uninterruptible, read-only state.
+        /// Each batch should contain approximately 8 groups.
+        /// Returning an `nil` signals that no further groups are available.
+        ///
+        /// - Returns: An array of `GroupWithProfilePicture` for the requested batch,
+        /// or `nil` if no more contacts are available.
+        /// - Throws: `ProviderError` if `libthreema` provides invalid parameters.
+        func next() throws -> [libthreemaSwift.GroupWithProfilePicture]? {
+            let start = self.batchIndex * self.batchSize
+            self.batchIndex += 1
+
+            // Get the identities of all groups, grouped by groupID and groupCreator
+            let entityManager = groupProvider.entityManager
+            let identities: [ThreemaEssentials.GroupIdentity]? = try entityManager.performAndWait {
+                try entityManager.entityFetcher.groupIdentities(
+                    myIdentity: self.groupProvider.userIdentity,
+                    offset: start,
+                    limit: self.batchSize
+                )
+            }
+
+            guard let identities else {
+                return nil
+            }
+
+            // Defensive check (should never happen)
+            guard identities.count <= self.batchSize else {
+                throw ProviderError.ContractViolation("Fetcher returned more than batchSize")
+            }
+
+            // Get the group of all identities
+            let groups = try identities.compactMap {
+                try self.groupProvider.getWithProfilePicture(
+                    identity: LibthreemaGroupIdentity(groupIdentity: $0)
+                )
+            }
+
+            return groups.isEmpty ? nil : groups
+        }
+    }
+
+    func getWithProfilePicture(identity: LibthreemaGroupIdentity) throws -> libthreemaSwift.GroupWithProfilePicture? {
+        try entityManager.performAndWait {
+            guard let groupEntity = self.entityManager.entityFetcher.groupEntity(
+                for: GroupIdentity(libthreemaGroupIdentity: identity),
+                myIdentity: self.userIdentity.rawValue
+            ) else {
+                return nil
+            }
+
+            let conversationEntity = self.entityManager.entityFetcher.conversationEntity(
+                for: GroupIdentity(libthreemaGroupIdentity: identity),
+                myIdentity: self.userIdentity.rawValue
+            )
+
+            let libthreemaGroup = try LibthreemaGroup(
+                groupEntity: groupEntity,
+                conversationEntity: conversationEntity,
+                userIdentity: self.userIdentity,
+                pushSettingManager: self.pushSettingManager
+            )
+
+            let profilePicture: ProfilePicture? =
+                if let imageData = conversationEntity?.groupImage?.data {
+                    ProfilePicture(mediaType: .jpeg, data: imageData)
+                }
+                else {
+                    nil
+                }
+
+            return libthreemaSwift.GroupWithProfilePicture(
+                group: libthreemaGroup,
+                profilePicture: profilePicture
+            )
+        }
+    }
+    
+    func has(identity: LibthreemaGroupIdentity) throws -> Bool {
+        throw ProviderError.ContractViolation("Not implemented yet")
+    }
+
+    func isPartOfAnyGroup(
+        identity: LibthreemaThreemaID,
+        filter: libthreemaSwift.GroupMembershipFilter
+    ) throws -> Bool {
+        // 1. If identity is the user’s Threema ID, return ProviderError::InvalidParameter.
+        try userIdentity.throwIsEqual(to: identity)
+
+        // 2. Return whether identity is part¹ of a group matching filter (see GroupMembershipFilter for more details).
+        return switch filter {
+        case .any:
+            entityManager.performAndWait {
+                self.entityManager.entityFetcher.allGroupEntities()?.count ?? 0 > 0
+            }
+        case .onlyActive:
+            entityManager.performAndWait {
+                self.entityManager.entityFetcher.activeGroupEntities()?.count ?? 0 > 0
+            }
+        }
     }
 
     // MARK: Private functions

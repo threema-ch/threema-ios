@@ -135,6 +135,8 @@ final class CallViewController: UIViewController {
     /// The route last reported by the call's claim, via `VoIPCallService`.
     private var currentAudioRoute: AudioSessionRouteSnapshot?
     private var enterForegroundObserver: NSObjectProtocol?
+
+    private var idleTimerClaim: IdleTimerClaim?
     weak var delegate: CallViewControllerDelegate?
 
     required init?(coder aDecoder: NSCoder) {
@@ -323,7 +325,9 @@ final class CallViewController: UIViewController {
         NavigationBarPromptHandler.isCallActiveInBackground = false
         muteButton.isSelected = delegate?.isCallMuted() ?? false
 
-        UIApplication.shared.isIdleTimerDisabled = true
+        if idleTimerClaim == nil {
+            idleTimerClaim = IdleTimerManager.shared.claim(for: "1:1 call")
+        }
         setupView()
         updateAccessibilityLabels()
         
@@ -343,8 +347,9 @@ final class CallViewController: UIViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         
-        if !NavigationBarPromptHandler.isWebActive {
-            UIApplication.shared.isIdleTimerDisabled = false
+        if let idleTimerClaim {
+            IdleTimerManager.shared.release(idleTimerClaim)
+            self.idleTimerClaim = nil
         }
         
         switch VoIPCallStateManager.shared.currentCallState() {

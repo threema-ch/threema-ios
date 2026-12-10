@@ -6,17 +6,42 @@ public final class VoIPCallSender {
     private let messageSender: any MessageSenderProtocol
     private let myIdentity: ThreemaIdentity
     private let isMultiDeviceEnabled: Bool
+    private let injectedCallTracker: CallTrackerProtocol?
+
+    private var callTracker: CallTrackerProtocol {
+        injectedCallTracker ?? CallTracker.shared
+    }
 
     // MARK: - Lifecycle
     
-    public init(
+    /// - Parameters:
+    ///   - messageSender: Sends the messages
+    ///   - myIdentity: Our identity
+    ///   - isMultiDeviceEnabled: Whether call messages need a transaction
+    public convenience init(
         messageSender: any MessageSenderProtocol,
         myIdentity: ThreemaIdentity,
         isMultiDeviceEnabled: Bool
     ) {
+        self.init(
+            messageSender: messageSender,
+            myIdentity: myIdentity,
+            isMultiDeviceEnabled: isMultiDeviceEnabled,
+            callTracker: nil
+        )
+    }
+
+    /// - Parameter callTracker: Tracker to record sent messages, `CallTracker.shared` if nil
+    init(
+        messageSender: any MessageSenderProtocol,
+        myIdentity: ThreemaIdentity,
+        isMultiDeviceEnabled: Bool,
+        callTracker: CallTrackerProtocol?
+    ) {
         self.messageSender = messageSender
         self.myIdentity = myIdentity
         self.isMultiDeviceEnabled = isMultiDeviceEnabled
+        self.injectedCallTracker = callTracker
     }
     
     // MARK: - Public functions
@@ -25,6 +50,7 @@ public final class VoIPCallSender {
         let msg = BoxVoIPCallOfferMessage()
         do {
             msg.jsonData = try offer.encodeAsJson()
+            callTracker.record(offer, origin: .sentHere)
             msg.toIdentity = offer.contactIdentity
             msg.fromIdentity = myIdentity.rawValue
 
@@ -51,6 +77,7 @@ public final class VoIPCallSender {
         let msg = BoxVoIPCallAnswerMessage()
         do {
             msg.jsonData = try answer.encodeAsJson()
+            callTracker.record(answer, origin: .sentHere)
             msg.toIdentity = answer.contactIdentity
             msg.fromIdentity = myIdentity.rawValue
             msg.isUserInteraction = answer.isUserInteraction
@@ -111,6 +138,7 @@ public final class VoIPCallSender {
         let msg = BoxVoIPCallHangupMessage()
         do {
             msg.jsonData = try hangupMessage.encodeAsJson()
+            callTracker.record(hangupMessage, origin: .sentHere)
             msg.toIdentity = hangupMessage.contactIdentity
             msg.fromIdentity = myIdentity.rawValue
 
@@ -159,6 +187,7 @@ public final class VoIPCallSender {
         let msg = BoxVoIPCallRingingMessage()
         do {
             msg.jsonData = try ringingMessage.encodeAsJson()
+            callTracker.record(ringingMessage, origin: .sentHere)
             msg.toIdentity = ringingMessage.contactIdentity
             msg.fromIdentity = myIdentity.rawValue
 

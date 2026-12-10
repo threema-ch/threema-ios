@@ -1,4 +1,5 @@
 import MBProgressHUD
+import ThreemaFramework
 import UIKit
 
 @MainActor
@@ -20,7 +21,11 @@ enum SpinnerPresenter {
         window.addSubview(progressHUD)
         progressHUD.show(animated: true)
 
-        UIApplication.shared.isIdleTimerDisabled = true
+        let idleTimerClaim = IdleTimerManager.shared.claim(for: "spinner")
+        defer {
+            IdleTimerManager.shared.release(idleTimerClaim)
+        }
+
         try await Task.sleep(seconds: 0.3)
 
         let result = try action()
@@ -28,7 +33,6 @@ enum SpinnerPresenter {
         progressHUD.hide(animated: true)
         progressHUD.removeFromSuperview()
 
-        UIApplication.shared.isIdleTimerDisabled = false
         return result
     }
 

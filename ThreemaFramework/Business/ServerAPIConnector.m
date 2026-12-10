@@ -767,6 +767,25 @@ static NSString *redactedPersonalInfo(NSString *value) {
     } onError:onError];
 }
 
+- (void)obtainBlobCredentials:(nonnull id<MyIdentityStoreProtocol>)identityStore onCompletion:(void(^_Nonnull)(NSDictionary * _Nonnull response))onCompletion onError:(void(^_Nonnull)(NSError * _Nullable error))onError {
+    if (identityStore.identity == nil) {
+        onError([ThreemaError threemaError:@"No identity"]);
+    }
+    
+    NSDictionary *request = @{
+        @"identity": identityStore.identity,
+    };
+    
+    [self sendSignedRequest:request toApiPath:@"identity/blob_cred" forStore:identityStore onCompletion:^(NSDictionary *response) {
+        if ([response[@"success"] boolValue]) {
+            onCompletion(response);
+        }
+        else {
+            onError([ThreemaError threemaError:response[@"error"]]);
+        }
+    } onError:onError];
+}
+
 - (void)reportSpamForIdentity:(nonnull NSString *)peerIdentity andNickname:(nullable NSString *)peerNickname withStore:(nonnull id<MyIdentityStoreProtocol>)identityStore onCompletion:(void(^_Nonnull)(void))onCompletion onError:(void(^_Nonnull)( NSError * _Nullable error))onError {
      if (identityStore.identity == nil) {
          onError([ThreemaError threemaError:@"No identity"]);

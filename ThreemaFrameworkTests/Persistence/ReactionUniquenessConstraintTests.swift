@@ -34,7 +34,10 @@ struct ReactionUniquenessConstraintTests {
         let testDatabase = TestDatabase(encrypted: encrypted)
         // Saves directly to the store, which is where the uniqueness conflict detection runs. A child context would
         // only push into its parent. Private queue, so this does not save on the main queue.
-        let context = ThreemaManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
+        let context = ThreemaManagedObjectContext(
+            concurrencyType: .privateQueueConcurrencyType,
+            entityCryptoManager: testDatabase.context.main.entityCryptoManager
+        )
         context.persistentStoreCoordinator = testDatabase.context.main.persistentStoreCoordinator
         context.mergePolicy = NSMergePolicy.overwrite
         let preparer = TestDatabasePreparer(context: context)

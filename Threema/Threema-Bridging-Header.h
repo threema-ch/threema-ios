@@ -10,7 +10,6 @@
 #import "UIDefines.h"
 #import <CommonCrypto/CommonHMAC.h>
 #import "saltyrtc_task_relayed_data_ffi.h"
-#import <WebRTC/WebRTC.h>
 #import "Scrypt.h"
 #import "IDCreationPageViewController.h"
 #import "RestoreIdentityViewController.h"

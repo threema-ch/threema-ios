@@ -57,6 +57,16 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)removeProfilePictureFlagForIdentity:(NSString *)identity
     NS_SWIFT_NAME(removeProfilePictureFlag(for:));
 
+/// Update the public nickname of the contact, `nil` sets the identity as nickname
+- (void)updateNickname:(NSString *)identity nickname:(nullable NSString *)nickname;
+
+/// Update the state of the contact to active and sync it with multi device if activated
+/// - Parameters:
+///   - contactObject: Must be a `ContactEntity`
+///   - entityManagerObject: Must be the `EntityManager` of the contact
+- (void)updateStateToActiveForContactObject:(NSObject *)contactObject entityManagerObject:(NSObject *)entityManagerObject
+    NS_SWIFT_NAME(updateStateToActive(contactObject:entityManagerObject:));
+
 /// Update state, type and feature mask of all valid contacts
 /// - Parameters:
 ///   - ignoreInterval: Force the update and ignore the refresh interval
@@ -179,8 +189,6 @@ NS_ASSUME_NONNULL_BEGIN
  */
 - (void)upgradeContact:(nonnull NSObject *)contactObject toVerificationLevel:(int32_t)verificationLevel
     NS_SWIFT_NAME(upgrade(_:toVerificationLevel:));
-
-- (void)updateNickname:(nonnull NSString *)identity nickname:(NSString *)nickname;
 
 /* manage profile picture request list */
 - (BOOL)existsProfilePictureRequestForIdentity:(nullable NSString *)identity

@@ -87,8 +87,7 @@ impl<T: Into<String>> From<T> for CspE2eProtocolInternalErrorCause {
         content = "details",
         rename_all = "kebab-case",
         rename_all_fields = "camelCase"
-    ),
-    tsify(into_wasm_abi)
+    )
 )]
 pub enum CspE2eProtocolError {
     /// A contract violation occurred.

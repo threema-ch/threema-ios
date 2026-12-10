@@ -47,7 +47,11 @@ public final class RemoteSecretInitializeViewsManager: ObservableObject {
     }
     
     // MARK: - Public method
-    
+
+    /// Shows the remote secret screens until a remote secret manager is initialized
+    ///
+    /// - Throws: `CancellationError` if the calling task is cancelled before that, `Error.failedToStart` if an error
+    ///   has to be shown without a navigation controller
     @MainActor public func start(
         identity: ThreemaIdentity? = nil,
         onDelete: (() -> Void)?,
@@ -60,10 +64,8 @@ public final class RemoteSecretInitializeViewsManager: ObservableObject {
             keychainManagerType: KeychainManager.self
         )
         
-        // Our code needs to ensure that we only close the viewStateStream when a remote secret manager exists. We can't
-        // rely on the complier as he cannot ensure the the stream doesn't end before we assign this value once
-        var remoteSecretManager: RemoteSecretManagerProtocol!
-        
+        var remoteSecretManager: RemoteSecretManagerProtocol?
+
         // We loop over all the states as long as we're unable to successfully initialize remote secret
         for await newState in viewStateStream {
             
@@ -152,8 +154,12 @@ public final class RemoteSecretInitializeViewsManager: ObservableObject {
             }
         }
         
-        assert(remoteSecretManager != nil, "remoteSecretManager should never be nil")
-        
+        // The stream is only finished once a manager exists, so without one the loop ended because the calling task was
+        // cancelled. A local backup restore does that when the app stayed in the background for too long.
+        guard let remoteSecretManager else {
+            throw CancellationError()
+        }
+
         return remoteSecretManager
     }
     

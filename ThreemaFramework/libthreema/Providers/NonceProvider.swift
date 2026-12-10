@@ -1,5 +1,6 @@
 import Foundation
 import libthreemaSwift
+import ThreemaEssentials
 
 /// Core Data backed implementation of `libthreemaSwift.NonceProvider`.
 ///
@@ -69,36 +70,53 @@ final class NonceProvider: libthreemaSwift.NonceProvider {
         }
     }
 
-    /// Deterministically partitions the stored hashed nonces into non-empty,
-    /// incrementally zero-based batches and returns the batch at the given index.
+    /// Get the `NonceProvider` for CSP nonces.
     ///
-    /// Batches must not overlap between calls. The surrounding protocol guarantees
-    /// that this method is used only in an uninterruptible, read-only state.
-    /// Each batch should contain approximately 2^15 hashed nonces.
-    /// Returning an empty array signals that no further nonces are available.
-    ///
-    /// - Parameter batchIndex: The zero-based index of the batch to retrieve.
-    /// - Returns: An array of `HashedNonce` for the requested batch, or an empty array if no more nonces are available.
+    /// - Returns: The `NonceIterator` with the given batch size.
     /// - Throws: `ProviderError` if `libthreema` provides invalid parameters.
-    func getMany(batchIndex: UInt64) throws -> [HashedNonce] {
-        guard batchIndex <= UInt64(Int.max / batchSize) else {
-            throw ProviderError.ConversionError("Invalid Parameter batchIndex too large")
+    func getIterator() throws -> any libthreemaSwift.NonceIterator {
+        NonceIterator(entityManager: entityManager, batchSize: batchSize)
+    }
+
+    private final class NonceIterator: libthreemaSwift.NonceIterator, @unchecked Sendable {
+        private nonisolated(unsafe) let entityManager: EntityManager
+        private let batchSize: Int
+
+        @Atomic private var batchIndex: Int = 0
+
+        init(entityManager: EntityManager, batchSize: Int) {
+            self.entityManager = entityManager
+            self.batchSize = batchSize
         }
 
-        let start = Int(batchIndex) * batchSize
+        /// Deterministically partitions the stored hashed nonces into non-empty,
+        /// incrementally zero-based batches and returns the batch.
+        ///
+        /// Batches must not overlap between calls. The surrounding protocol guarantees
+        /// that this method is used only in an uninterruptible, read-only state.
+        /// Each batch should contain approximately 2^15 hashed nonces.
+        /// Returning `nil` signals that no further nonces are available.
+        ///
+        /// - Returns: An array of `HashedNonce` for the requested batch, or `nil` if no more nonces are
+        /// available.
+        /// - Throws: `ProviderError` if `libthreema` provides invalid parameters.
+        func next() throws -> [HashedNonce]? {
+            let start = batchIndex * batchSize
+            batchIndex += 1
 
-        return try entityManager.performAndWait {
-            let entities: [NonceEntity] = try self.entityManager.entityFetcher.nonceEntities(
-                offset: start,
-                limit: self.batchSize
-            ) ?? []
+            return try entityManager.performAndWait {
+                let entities: [NonceEntity] = try self.entityManager.entityFetcher.nonceEntities(
+                    offset: start,
+                    limit: self.batchSize
+                )
 
-            // Defensive check (should never happen)
-            guard entities.count <= self.batchSize else {
-                throw ProviderError.ContractViolation("Fetcher returned more than batchSize")
+                // Defensive check (should never happen)
+                guard entities.count <= self.batchSize else {
+                    throw ProviderError.ContractViolation("Fetcher returned more than batchSize")
+                }
+
+                return !entities.isEmpty ? entities.map { HashedNonce($0.nonce) } : nil
             }
-
-            return entities.map { HashedNonce($0.nonce) }
         }
     }
 }

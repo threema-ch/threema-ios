@@ -22,6 +22,11 @@ extension NSPredicate {
     public static func not(_ predicate: NSPredicate) -> NSPredicate {
         NSCompoundPredicate(type: .not, subpredicates: [predicate])
     }
+
+    /// `.not(predicate)` if `condition` is `true`, otherwise `nil`, which `.and` and `.or` skip
+    public static func not(_ predicate: NSPredicate, if condition: Bool) -> NSPredicate? {
+        condition ? .not(predicate) : nil
+    }
 }
 
 // MARK: - ConversationEntity Predicates
@@ -422,8 +427,10 @@ extension NSPredicate {
 
     static var baseMessageIsOneToOne: NSPredicate {
         NSPredicate(
-            format: "%K == nil",
-            #keyPath(BaseMessageEntity.conversation.groupID)
+            format: "%K == nil AND %K == nil AND %K != nil",
+            #keyPath(BaseMessageEntity.conversation.groupID),
+            #keyPath(BaseMessageEntity.conversation.distributionList),
+            #keyPath(BaseMessageEntity.conversation.contact)
         )
     }
 }

@@ -8,7 +8,7 @@ final class MessageVoiceMessageStateButton: ThemedCodeButton {
     /// `VoiceMessage` whose message state is shown
     var voiceMessage: VoiceMessage? {
         didSet {
-            updateView(with: voiceMessage)
+            updateView(with: voiceMessage, isPlaying: isPlaying)
         }
     }
     

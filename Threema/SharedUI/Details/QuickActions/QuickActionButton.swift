@@ -18,12 +18,13 @@ final class QuickActionButton: UIButton {
             8
         }
     
+    private let highlightAnimationDuration: TimeInterval = 0.1
+    private let highlightAlpha: CGFloat = 0.3
+
     private let buttonImageNameProvider: QuickAction.ImageNameProvider
-    
+
     private let action: (QuickActionUpdate) -> Void
-    
-    private lazy var highlightAnimator = UIViewPropertyAnimator.barButtonHighlightAnimator(for: self)
-    
+
     init(
         imageNameProvider: @escaping QuickAction.ImageNameProvider,
         title: String,
@@ -51,10 +52,6 @@ final class QuickActionButton: UIButton {
     @available(*, unavailable, message: "Use `init(imageName:title:)` instead")
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
-    }
-    
-    deinit {
-        highlightAnimator.stopAnimation(true)
     }
     
     // MARK: Subviews
@@ -166,18 +163,19 @@ final class QuickActionButton: UIButton {
                 return
             }
                     
-            // Do not pause animation for UI tests, it will break the test
-            if !ProcessInfoHelper.isRunningForScreenshots {
-                highlightAnimator.pauseAnimation()
-                
-                if isHighlighted {
-                    highlightAnimator.isReversed = false
-                    highlightAnimator.startAnimation()
-                }
-                else {
-                    highlightAnimator.isReversed = true
-                    highlightAnimator.startAnimation()
-                }
+            // Do not animate for UI tests, it will break the test
+            guard !ProcessInfoHelper.isRunningForScreenshots else {
+                return
+            }
+
+            // A paused `UIViewPropertyAnimator` would leave the model alpha at the highlight value, which becomes
+            // visible as soon as UIKit removes the layer animation (e.g. while resizing the window on iPadOS)
+            UIView.animate(
+                withDuration: highlightAnimationDuration,
+                delay: 0,
+                options: [.curveLinear, .beginFromCurrentState, .allowUserInteraction]
+            ) {
+                self.alpha = self.isHighlighted ? self.highlightAlpha : 1
             }
         }
     }
@@ -194,12 +192,9 @@ final class QuickActionButton: UIButton {
                     isSelected = false
                 }
                 else {
-                    // Reset highlight animation
-                    highlightAnimator.pauseAnimation()
-                    // TODO: Because this still animates the change there's a weird fade in of the
-                    //       selected background change.
-                    highlightAnimator.fractionComplete = 0
-                    
+                    // Reset highlight
+                    alpha = 1
+
                     // Automatically reset after 0.1 s
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
                         self.isSelected = false

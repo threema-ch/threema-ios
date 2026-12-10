@@ -84,11 +84,103 @@ struct VoIPCallKitManagerTests {
         #expect(manager.reportedRingingCallID == nil)
     }
 
+    // MARK: - CallKit ending an unanswered call
+
+    @Test
+    func endRightAfterTheReportIsADecline() {
+        let clock = Clock()
+        let manager = makeManager(clock: clock)
+        let callID = VoIPCallID(callID: 42)
+        report(callID, to: manager)
+
+        clock.now = clock.now.addingTimeInterval(1)
+
+        #expect(!manager.isRingTimeout(of: callID))
+    }
+
+    @Test
+    func endAfterTheRingTimeIsARingTimeout() {
+        let clock = Clock()
+        let manager = makeManager(clock: clock)
+        let callID = VoIPCallID(callID: 42)
+        report(callID, to: manager)
+
+        // CallKit ends an unanswered call about 60 s after the report
+        clock.now = clock.now.addingTimeInterval(CallTimeouts.incomingRinging)
+
+        #expect(manager.isRingTimeout(of: callID))
+    }
+
+    @Test
+    func endOfAnotherCallIsNoRingTimeout() {
+        let clock = Clock()
+        let manager = makeManager(clock: clock)
+        report(VoIPCallID(callID: 42), to: manager)
+
+        clock.now = clock.now.addingTimeInterval(CallTimeouts.incomingRinging)
+
+        #expect(!manager.isRingTimeout(of: VoIPCallID(callID: 43)))
+    }
+
+    @Test
+    func reportOfAnotherCallKeepsTheRingTimeoutOfTheRingingCall() {
+        let clock = Clock()
+        let manager = makeManager(clock: clock)
+        let ringingCallID = VoIPCallID(callID: 42)
+        report(ringingCallID, to: manager)
+
+        // A call reported while another one rings is ended right away, because a call is already running
+        clock.now = clock.now.addingTimeInterval(10)
+        let otherCallID = VoIPCallID(callID: 43)
+        report(otherCallID, to: manager)
+        manager.endCall(with: otherCallID)
+
+        clock.now = clock.now.addingTimeInterval(CallTimeouts.incomingRinging - 10)
+
+        #expect(manager.isRingTimeout(of: ringingCallID))
+    }
+
+    @Test
+    func endOfACallForgetsItsReportTime() {
+        let clock = Clock()
+        let manager = makeManager(clock: clock)
+        let callID = VoIPCallID(callID: 42)
+        report(callID, to: manager)
+        manager.endCall(with: callID)
+
+        clock.now = clock.now.addingTimeInterval(CallTimeouts.incomingRinging)
+
+        #expect(!manager.isRingTimeout(of: callID))
+    }
+
+    @Test
+    func endWithoutAReportedCallIsNoRingTimeout() {
+        let manager = makeManager()
+
+        #expect(!manager.isRingTimeout(of: VoIPCallID(callID: 42)))
+    }
+
     // MARK: - Helpers
 
-    private func makeManager() -> VoIPCallKitManager {
-        VoIPCallKitManager(isBusinessLayerUsable: { true })
+    private func makeManager(clock: Clock = Clock()) -> VoIPCallKitManager {
+        VoIPCallKitManager(isBusinessLayerUsable: { true }, now: { clock.now })
     }
+
+    private func report(_ callID: VoIPCallID, to manager: VoIPCallKitManager) {
+        manager.reportIncomingCall(
+            with: callID,
+            callPartnerIdentity: "ECHOECHO",
+            callPartnerName: "Test Contact",
+            ringtoneSound: "default",
+            fromPush: true
+        ) { _ in }
+    }
+}
+
+// MARK: - Clock
+
+private final class Clock: @unchecked Sendable {
+    var now = Date(timeIntervalSince1970: 1_000_000)
 }
 
 // MARK: - BusinessLayerReadinessSpy

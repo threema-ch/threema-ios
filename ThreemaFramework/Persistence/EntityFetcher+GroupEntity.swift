@@ -24,7 +24,56 @@ extension EntityFetcher {
     public func groupEntities(for groupID: Data) -> [GroupEntity]? {
         fetchEntities(entityName: "Group", predicate: .groupWithID(groupID))
     }
-    
+
+    /// Fetches `Group.groupId` and `Group.groupCreator` as `GroupIdentity` using deterministic ordering with
+    /// pagination.
+    ///
+    /// Results are distinct identities and sorted by `Group.groupId` and `GroupCreator` to ensure
+    /// stable and reproducible ordering across calls, which is required for correct batching behavior.
+    ///
+    /// - Parameters:
+    ///   - myIdentity: Threema Identity of the user, identity for created groups of the user.
+    ///   - offset: The number of initial entities to skip. Used for pagination.
+    ///   - limit: The maximum number of entities to return. A value of `0` means no limit.
+    /// - Returns: An array of `GroupIdentity`  strings.
+    func groupIdentities(myIdentity: ThreemaIdentity, offset: Int, limit: Int) throws -> [GroupIdentity] {
+        let fieldGroupID = self.managedObjectContext.fieldName(groupEntity: .groupID)
+        let fieldGroupCreator = self.managedObjectContext.fieldName(groupEntity: .groupCreator)
+
+        let fetchRequest = NSFetchRequest<NSFetchRequestResult>(entityName: GroupEntity.name)
+        fetchRequest.propertiesToFetch = [fieldGroupID, fieldGroupCreator]
+        fetchRequest.returnsDistinctResults = true
+        fetchRequest.resultType = .dictionaryResultType
+        fetchRequest.sortDescriptors = [
+            NSSortDescriptor(key: fieldGroupID, ascending: true),
+            NSSortDescriptor(key: fieldGroupCreator, ascending: true),
+        ]
+        fetchRequest.fetchOffset = offset
+        fetchRequest.fetchLimit = limit
+
+        return try managedObjectContext.performAndWait {
+            let result = try fetchRequest.execute() as? [[String: Any]] ?? []
+            return try result.compactMap {
+                guard let groupID = $0[fieldGroupID] as? Data else {
+                    return nil
+                }
+
+                let groupCreator =
+                    if let rawValue = $0[fieldGroupCreator] as? String {
+                        try ThreemaIdentity(identity: rawValue)
+                    }
+                    else {
+                        myIdentity
+                    }
+
+                return GroupIdentity(
+                    id: groupID,
+                    creator: groupCreator
+                )
+            }
+        }
+    }
+
     @objc public func groupEntity(for conversationEntity: ConversationEntity) -> GroupEntity? {
         guard conversationEntity.isGroup, let groupID = conversationEntity.groupID else {
             return nil

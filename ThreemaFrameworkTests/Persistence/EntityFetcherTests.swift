@@ -9,6 +9,7 @@ final class EntityFetcherTests: XCTestCase {
     private var testDatabase: TestDatabase!
 
     override func setUpWithError() throws {
+        AppGroup.setGroupID("group.ch.threema")
         testDatabase = TestDatabase()
     }
 
@@ -100,8 +101,9 @@ final class EntityFetcherTests: XCTestCase {
 
         // Run
 
-        let entityFetcher = testDatabase.entityManager.entityFetcher
-        let solicitedContacts = entityFetcher.solicitedContactIdentities()
+        let solicitedContacts = testDatabase.entityManager.performAndWait {
+            self.testDatabase.entityManager.entityFetcher.solicitedContactIdentities()
+        }
 
         //  Validate
 
@@ -418,8 +420,9 @@ final class EntityFetcherTests: XCTestCase {
 
         // Run
 
-        let entityFetcher = testDatabase.entityManager.entityFetcher
-        let solicitedContacts = entityFetcher.solicitedContactIdentities()
+        let solicitedContacts = testDatabase.entityManager.performAndWait {
+            self.testDatabase.entityManager.entityFetcher.solicitedContactIdentities()
+        }
 
         //  Validate
 
@@ -891,6 +894,105 @@ final class EntityFetcherTests: XCTestCase {
         }
     }
 
+    // MARK: - conversationListResultController
+
+    func testConversationListResultControllerActive() throws {
+        prepareConversationListFixture()
+
+        XCTAssertEqual(
+            try fetchedConversationListIdentities(archived: false, hidePrivateChats: false),
+            ["PINNED01", "PRIVATE1", "DEFAULT1", "DEFAULT2"],
+            "Pinned first, then by lastUpdate descending; without archived, no-lastUpdate and hidden-contact chats"
+        )
+        XCTAssertEqual(
+            try fetchedConversationListIdentities(archived: false, hidePrivateChats: true),
+            ["PINNED01", "DEFAULT1", "DEFAULT2"],
+            "hidePrivateChats removes private chats"
+        )
+    }
+
+    func testConversationListResultControllerArchived() throws {
+        prepareConversationListFixture()
+
+        XCTAssertEqual(
+            try fetchedConversationListIdentities(archived: true, hidePrivateChats: false),
+            ["ARCHPRIV", "ARCHIVE1"],
+            "Only archived chats with lastUpdate, by lastUpdate descending"
+        )
+        XCTAssertEqual(
+            try fetchedConversationListIdentities(archived: true, hidePrivateChats: true),
+            ["ARCHIVE1"],
+            "hidePrivateChats removes private chats"
+        )
+    }
+
+    func testDeprecatedConversationResultControllerMatchesActiveList() throws {
+        prepareConversationListFixture()
+
+        let deprecated = testDatabase.entityManager.entityFetcher
+            .fetchedResultsControllerForConversationEntities(hidePrivateChats: true)
+        try deprecated.performFetch()
+
+        XCTAssertEqual(
+            identities(of: deprecated),
+            try fetchedConversationListIdentities(archived: false, hidePrivateChats: true)
+        )
+    }
+
+    /// 1:1 conversations, one per case the conversation list predicate and sort order distinguish
+    private func prepareConversationListFixture() {
+        let databasePreparer = testDatabase.preparer
+        let baseDate = Date()
+
+        databasePreparer.save {
+            func conversation(
+                _ identity: String,
+                category: ConversationEntity.Category = .default,
+                visibility: ConversationEntity.Visibility = .default,
+                lastUpdate: Date?,
+                isContactHidden: Bool = false
+            ) {
+                let contact = databasePreparer.createContact(identity: identity)
+                contact.isHidden = isContactHidden
+                let conversation = databasePreparer.createConversation(
+                    contactEntity: contact,
+                    category: category,
+                    visibility: visibility
+                )
+                conversation.lastUpdate = lastUpdate
+            }
+
+            // Active list
+            conversation("PINNED01", visibility: .pinned, lastUpdate: baseDate.addingTimeInterval(-300))
+            conversation("PRIVATE1", category: .private, lastUpdate: baseDate)
+            conversation("DEFAULT1", lastUpdate: baseDate.addingTimeInterval(-100))
+            conversation("DEFAULT2", lastUpdate: baseDate.addingTimeInterval(-200))
+            conversation("NOUPDATE", lastUpdate: nil)
+            conversation("HIDDEN01", lastUpdate: baseDate, isContactHidden: true)
+
+            // Archived list
+            conversation("ARCHIVE1", visibility: .archived, lastUpdate: baseDate.addingTimeInterval(-100))
+            conversation(
+                "ARCHPRIV",
+                category: .private,
+                visibility: .archived,
+                lastUpdate: baseDate.addingTimeInterval(-50)
+            )
+            conversation("ARCHNOUP", visibility: .archived, lastUpdate: nil)
+        }
+    }
+
+    private func fetchedConversationListIdentities(archived: Bool, hidePrivateChats: Bool) throws -> [String] {
+        let controller = testDatabase.entityManager.entityFetcher
+            .conversationListResultController(archived: archived, hidePrivateChats: hidePrivateChats)
+        try controller.performFetch()
+        return identities(of: controller)
+    }
+
+    private func identities(of controller: NSFetchedResultsController<NSFetchRequestResult>) -> [String] {
+        (controller.fetchedObjects as? [ConversationEntity] ?? []).compactMap { $0.contact?.identity }
+    }
+
     func testIsMessageDelivered() throws {
         let expectedSenderIdentity = "ECHOECHO"
 
@@ -1059,7 +1161,92 @@ final class EntityFetcherTests: XCTestCase {
         let shownIDs = entityFetcher.filterMediaMessages(fetchedIDs, cache: &cache)
 
         // Assert
-        XCTAssertEqual(entityFetcher.mediaMessagesRequireInMemoryFiltering, encrypted)
+        XCTAssertEqual(entityFetcher.mediaBrowserMessagesRequireInMemoryFiltering, encrypted)
+        XCTAssertEqual(shownIDs, expectedIDs)
+    }
+
+    func testFileMessagesFetchResultsController() throws {
+        try fileMessagesFetchResultsControllerTest(encrypted: false)
+    }
+
+    func testFileMessagesFetchResultsControllerEncrypted() throws {
+        try fileMessagesFetchResultsControllerTest(encrypted: true)
+    }
+
+    private func fileMessagesFetchResultsControllerTest(encrypted: Bool) throws {
+        // Arrange
+        let testDatabaseLocal = TestDatabase(encrypted: encrypted)
+        let preparer = testDatabaseLocal.preparer
+        var date = Date(timeIntervalSince1970: 0)
+        func nextDate() -> Date {
+            date = date.addingTimeInterval(1)
+            return date
+        }
+
+        // Object IDs are only permanent after saving, so we keep the objects until then
+        let (conversation, expectedMessages) = preparer.save {
+            let conversation = preparer.createConversation()
+            let otherConversation = preparer.createConversation()
+
+            func fileMessage(mimeType: String, type: Int, in conversation: ConversationEntity) -> FileMessageEntity {
+                preparer.createFileMessageEntity(
+                    conversation: conversation,
+                    mimeType: mimeType,
+                    type: NSNumber(value: type),
+                    date: nextDate()
+                )
+            }
+
+            // Shown
+            var expectedMessages = [BaseMessageEntity]()
+            expectedMessages.append(fileMessage(mimeType: "application/pdf", type: 0, in: conversation))
+            expectedMessages.append(fileMessage(mimeType: "image/jpeg", type: 0, in: conversation)) // Image sent as
+            // file
+            expectedMessages.append(fileMessage(mimeType: "video/mp4", type: 0, in: conversation)) // Video sent as file
+            expectedMessages.append(fileMessage(mimeType: "application/zip", type: 0, in: conversation))
+
+            // Not shown
+            _ = fileMessage(mimeType: "audio/aac", type: 1, in: conversation) // Voice message
+            _ = fileMessage(mimeType: "audio/mpeg", type: 0, in: conversation) // Audio sent as file
+            _ = fileMessage(mimeType: "image/jpeg", type: 1, in: conversation) // Media
+            _ = fileMessage(mimeType: "application/pdf", type: 1, in: conversation) // Non-renderable media
+            fileMessage(mimeType: "application/pdf", type: 0, in: conversation).deletedAt = nextDate()
+            preparer.createImageMessageEntity(
+                conversation: conversation,
+                image: nil,
+                thumbnail: nil,
+                date: nextDate(),
+                isOwn: false,
+                sender: nil,
+                remoteSentDate: nil
+            )
+            preparer.createTextMessage(
+                conversation: conversation,
+                date: nextDate(),
+                isOwn: false,
+                sender: nil,
+                remoteSentDate: nil
+            )
+            _ = fileMessage(mimeType: "application/pdf", type: 0, in: otherConversation)
+
+            return (conversation, expectedMessages)
+        }
+        let expectedIDs = expectedMessages.map(\.objectID)
+
+        let entityManager = testDatabaseLocal.entityManager
+
+        // Act
+        let entityFetcher = entityManager.entityFetcher
+        let fetchedResultsController = entityFetcher.fileMessagesFetchResultsController(for: conversation.objectID)
+        let fetchedIDs = try entityManager.performAndWait {
+            try fetchedResultsController.performFetch()
+            return (fetchedResultsController.fetchedObjects ?? []).map(\.objectID)
+        }
+        var cache = [NSManagedObjectID: Bool]()
+        let shownIDs = entityFetcher.filterFileMessages(fetchedIDs, cache: &cache)
+
+        // Assert
+        XCTAssertEqual(entityFetcher.mediaBrowserMessagesRequireInMemoryFiltering, encrypted)
         XCTAssertEqual(shownIDs, expectedIDs)
     }
 }

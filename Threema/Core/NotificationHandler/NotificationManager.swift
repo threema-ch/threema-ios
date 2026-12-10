@@ -1,4 +1,5 @@
 import CocoaLumberjackSwift
+import CoreData
 import Foundation
 import Keychain
 import ThreemaFramework
@@ -7,7 +8,7 @@ import UserNotifications
 
 protocol NotificationManagerProtocol {
     func updateUnreadMessagesCount()
-    func updateUnreadMessagesCount(baseMessage: BaseMessageEntity?)
+    func updateUnreadMessagesCount(baseMessageObjectID: NSManagedObjectID?)
 }
 
 final class NotificationManager: NotificationManagerProtocol {
@@ -52,12 +53,12 @@ final class NotificationManager: NotificationManagerProtocol {
 
     /// Update badge with unread messages count.
     final func updateUnreadMessagesCount() {
-        updateUnreadMessagesCount(baseMessage: nil)
+        updateUnreadMessagesCount(baseMessageObjectID: nil)
     }
 
     /// Update badge with unread messages count.
-    /// - Parameter baseMessage: Recalculate unread messages count for underlying conversation
-    final func updateUnreadMessagesCount(baseMessage: BaseMessageEntity?) {
+    /// - Parameter baseMessageObjectID: Recalculate unread messages count for the conversation of this message
+    final func updateUnreadMessagesCount(baseMessageObjectID: NSManagedObjectID?) {
         // Calc and update unread messages badge in background
         Task {
             await businessInjector.runInBackground { backgroundBusinessInjector in
@@ -65,7 +66,7 @@ final class NotificationManager: NotificationManagerProtocol {
                     let unreadMessages = backgroundBusinessInjector.unreadMessages
                     var totalCount = 0
 
-                    if let baseMessageObjectID = baseMessage?.objectID,
+                    if let baseMessageObjectID,
                        let localBaseMessage = backgroundBusinessInjector.entityManager.entityFetcher
                        .existingObject(with: baseMessageObjectID) as? BaseMessageEntity {
                         totalCount = unreadMessages

@@ -31,6 +31,7 @@ extension DataBackupProviders {
             groups: GroupProviderMock(),
             distributionLists: DistributionListProviderMock(),
             cspNonces: NonceProviderMock(),
+            d2dNonces: NonceProviderMock(),
             polls: PollProviderMock(),
             conversations: ConversationProviderMock(),
         )

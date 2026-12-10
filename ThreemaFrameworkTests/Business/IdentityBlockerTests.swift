@@ -2,6 +2,7 @@ import Testing
 import ThreemaEssentials
 @testable import ThreemaFramework
 
+@MainActor
 @Suite
 struct IdentityBlockerTests {
     

@@ -17,13 +17,21 @@ import Foundation
 /// not marked as done we will check for a dropping and handle it as such instead of a failure that might lead to a
 /// retry.
 final class TaskQueue {
+    typealias SpoolingDelayScheduler = (_ delay: TimeInterval, _ execute: @escaping () -> Void) -> Void
+
     static let retriesOfFailedTasks = 1
+
+    static let defaultSpoolingDelayScheduler: SpoolingDelayScheduler = { delay, execute in
+        DispatchQueue.global(qos: .utility)
+            .asyncAfter(deadline: .now() + .milliseconds(Int(delay * 1000)), execute: execute)
+    }
 
     private var spoolingDelay = false
     private var spoolingDelayAttempts = 0
     private let spoolingDelayBaseInterval: Float = 2
     private let spoolingDelayMaxInterval: Float = 10
     private var isWaitingForSpooling = false
+    private let spoolingDelayScheduler: SpoolingDelayScheduler
 
     final class QueueItem {
         let taskDefinition: TaskDefinition
@@ -45,6 +53,16 @@ final class TaskQueue {
         queue.list
     }
 
+    /// The task at the head of the queue is running, also if it was interrupted and not finished yet
+    var isExecuting: Bool {
+        taskQueueQueue.sync {
+            guard let state = queue.peek()?.taskDefinition.state else {
+                return false
+            }
+            return state == .executing || state == .interrupted
+        }
+    }
+
     private let frameworkInjectorResolver: FrameworkInjectorResolverProtocol
 
     private var frameworkInjector: FrameworkInjectorProtocol {
@@ -54,8 +72,13 @@ final class TaskQueue {
     /// Task queue to handle tasks for processing incoming or outgoing messages.
     /// - Parameters:
     ///     - frameworkInjectorResolver: Resolver to get new `BusinessInjector` for background process
-    required init(frameworkInjectorResolver: FrameworkInjectorResolverProtocol) {
+    ///     - spoolingDelayScheduler: Runs `execute` after the spooling delay (exponential backoff) has passed
+    required init(
+        frameworkInjectorResolver: FrameworkInjectorResolverProtocol,
+        spoolingDelayScheduler: @escaping SpoolingDelayScheduler = TaskQueue.defaultSpoolingDelayScheduler
+    ) {
         self.frameworkInjectorResolver = frameworkInjectorResolver
+        self.spoolingDelayScheduler = spoolingDelayScheduler
     }
 
     func enqueue(task: TaskDefinition, completionHandler: TaskCompletionHandler?) throws {
@@ -156,7 +179,7 @@ final class TaskQueue {
 
             DDLogNotice("Waiting \(delay) seconds before execute next task")
 
-            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + .milliseconds(Int(delay * 1000))) {
+            self.spoolingDelayScheduler(TimeInterval(delay)) {
                 self.isWaitingForSpooling = false
                 self.executeNext()
             }

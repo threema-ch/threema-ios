@@ -6,15 +6,20 @@ import UIKit
 protocol StartChatContactSelectionHandler: ItemListSearchResultSelectionHandler { }
 
 final class StartChatViewController: ThemedViewController {
-    
+
     // MARK: - Private properties
+
+    private let businessInjector: any BusinessInjectorProtocol
+
+    /// Called after this screen dismissed itself
+    private let didSelectContact: (ContactEntity) -> Void
 
     private lazy var provider = ContactListProvider()
     private lazy var cellProvider = ContactListCellProvider()
     private lazy var tableViewController = StartChatContactListTableViewController(
         cellProvider: cellProvider,
         provider: provider,
-        businessInjector: BusinessInjector.ui,
+        businessInjector: businessInjector,
         style: .insetGrouped
     )
     /// Searching filters the contacts shown directly
@@ -29,6 +34,20 @@ final class StartChatViewController: ThemedViewController {
     }()
 
     // MARK: - Lifecycle
+
+    init(
+        businessInjector: any BusinessInjectorProtocol,
+        didSelectContact: @escaping (ContactEntity) -> Void
+    ) {
+        self.businessInjector = businessInjector
+        self.didSelectContact = didSelectContact
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -78,22 +97,13 @@ final class StartChatViewController: ThemedViewController {
 
 extension StartChatViewController: StartChatContactSelectionHandler {
     func didSelect(id: ItemID) {
-        presentingViewController?.dismiss(animated: true) {
-            guard let entity = BusinessInjector.ui.entityManager.entityFetcher.contactEntity(with: id) else {
+        presentingViewController?.dismiss(animated: true) { [businessInjector, didSelectContact] in
+            guard let entity = businessInjector.entityManager.entityFetcher.contactEntity(with: id) else {
                 assertionFailure("Contact entity not found.")
                 return
             }
 
-            let info: [String: Any] = [
-                kKeyContact: entity as Any,
-                kKeyForceCompose: true,
-            ]
-
-            NotificationCenter.default.post(
-                name: Notification.Name(kNotificationShowConversation),
-                object: nil,
-                userInfo: info
-            )
+            didSelectContact(entity)
         }
     }
     

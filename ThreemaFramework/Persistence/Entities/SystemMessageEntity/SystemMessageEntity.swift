@@ -7,7 +7,7 @@ public final class SystemMessageEntity: BaseMessageEntity {
 
     // MARK: Enums
 
-    @objc public enum SystemMessageEntityType: Int, CaseIterable {
+    @objc public enum SystemMessageEntityType: Int, CaseIterable, Sendable {
         case renameGroup = 1 // The admin has renamed the group
         case groupMemberLeave = 2 // Another member has left the group
         case groupMemberAdd = 3 // The admin has added a member to the group

@@ -20,3 +20,13 @@
                                             myIdentityStore:(nonnull id<MyIdentityStoreProtocol>)myIdentityStore;
 
 @end
+
+// Entry point after decryption of the boxed message, implemented in `MessageProcessor.m`
+@interface MessageProcessor (Testing)
+
+- (void)processIncomingAbstractMessage:(nonnull AbstractMessage *)amsg
+                       senderPublicKey:(nonnull NSData *)senderPublicKey
+                          onCompletion:(nonnull void(^)(AbstractMessage * _Nullable message, id _Nullable fsMessageInfo))onCompletion
+                               onError:(nonnull void(^)(NSError * _Nullable error, id _Nullable fsMessageInfo))onError;
+
+@end

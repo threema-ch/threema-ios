@@ -5,6 +5,7 @@ import Intents
 import ThreemaEssentials
 import ThreemaFramework
 import ThreemaMacros
+import WebRTC
 
 protocol VoIPCallServiceDelegate: AnyObject {
     func prependCallQueueElement(_ element: VoIPCallIDProtocol)
@@ -121,10 +122,6 @@ final class VoIPCallService {
                     callService.processVoIPCallMessage(answer)
                 }
                 else {
-                    if answer.action == .reject, answer.receivedAsReflected ?? false {
-                        CallSystemMessageHelper.addRejectMessage(answer: answer, on: callService.businessInjector)
-                    }
-                    
                     message.completion?()
                     callService.delegate?.callFinished()
                 }
@@ -145,10 +142,6 @@ final class VoIPCallService {
                     callService.processVoIPCallMessage(hangup)
                 }
                 else {
-                    if hangup.receivedAsReflected ?? false {
-                        CallSystemMessageHelper.addHangupMessage(hangup: hangup, on: callService.businessInjector)
-                    }
-                    
                     message.completion?()
                     callService.delegate?.callFinished()
                 }
@@ -220,12 +213,6 @@ final class VoIPCallService {
 
             case let answer as VoIPCallAnswerMessage:
                 log(expectedStates: [.sendOffer, .outgoingRinging], for: answer)
-                
-                if answer.action == .reject, answer.contactIdentity != callService.callPartnerIdentity {
-                    // Reject received for other call, we add a message if its from a different contact.
-                    CallSystemMessageHelper.addRejectMessage(answer: answer, on: callService.businessInjector)
-                }
-                
                 answer.completion?()
                 
             case let iceCandidates as VoIPCallIceCandidatesMessage:
@@ -245,12 +232,9 @@ final class VoIPCallService {
                 )
                 iceCandidates.completion?()
                 
-            case let hangup as VoIPCallHangupMessage:
-                // Hangup message received for other call, we add a message if its from a different contact.
-                guard hangup.contactIdentity != callService.callPartnerIdentity else {
-                    return
-                }
-                CallSystemMessageHelper.addHangupMessage(hangup: hangup, on: callService.businessInjector)
+            case is VoIPCallHangupMessage:
+                // Hangup for another call, nothing to do
+                break
                 
             default:
                 throw VoIPCallStateMachineError.discardMessageCallIDNotEqual(
@@ -294,10 +278,6 @@ final class VoIPCallService {
 
     private let voIPCallSender: VoIPCallSender
     
-    private let kIncomingCallTimeout = 60.0
-    
-    private let kOutgoingRingingCallTimeout = 50.0
-    private let kInitializingCallTimeout = 60.0
     private let kCallFailedTimeout = 10.0
     private let kEndedDelay = 5.0
     
@@ -342,8 +322,6 @@ final class VoIPCallService {
                 break
             }
             
-            addCallMessageToConversation(oldCallState: oldValue)
-
             updateAudioSessionClaim(for: state, speakerActive: speakerActive)
             handleTones(state: state, oldState: oldValue)
         }
@@ -854,7 +832,6 @@ final class VoIPCallService {
                 let hangupMessage = VoIPCallHangupMessage(
                     contactIdentity: action.contactIdentity,
                     callID: action.callID,
-                    duration: callDurationTime != 0 ? UInt(callDurationTime) : nil,
                     isOutgoing: true,
                 )
                 voIPCallSender.sendVoIPCallHangup(hangupMessage: hangupMessage)
@@ -939,9 +916,6 @@ final class VoIPCallService {
             completion()
             return
         }
-        
-        // Store call in temporary call history
-        storeCallInTempHistory(offer: offer)
         
         guard businessInjector.userSettings.enableThreemaCall else {
             DDLogNotice(
@@ -1201,7 +1175,7 @@ final class VoIPCallService {
             
             self.invalidateIncomingCallTimeout()
             self.incomingCallTimeoutTimer = Timer.scheduledTimer(
-                withTimeInterval: self.kIncomingCallTimeout,
+                withTimeInterval: CallTimeouts.incomingRinging,
                 repeats: false
             ) { _ in
                 BackgroundTaskManager.shared.newBackgroundTask(
@@ -1252,10 +1226,6 @@ final class VoIPCallService {
             self.callKitManager.endCall(with: answer.callID)
             self.disconnectPeerConnection()
             self.delegate?.callFinished()
-            // Add reject to chat
-            if answer.action == .reject {
-                CallSystemMessageHelper.addRejectMessage(answer: answer, on: businessInjector)
-            }
             completion()
             return
         }
@@ -1313,7 +1283,6 @@ final class VoIPCallService {
                             let hangupMessage = VoIPCallHangupMessage(
                                 contactIdentity: self.callPartnerIdentity,
                                 callID: self.callID,
-                                duration: nil,
                                 isOutgoing: true,
                                 completion: nil
                             )
@@ -1331,7 +1300,6 @@ final class VoIPCallService {
                     let hangupMessage = VoIPCallHangupMessage(
                         contactIdentity: callPartnerIdentity,
                         callID: callID,
-                        duration: nil,
                         isOutgoing: true
                     )
                     voIPCallSender.sendVoIPCallHangup(hangupMessage: hangupMessage)
@@ -1403,7 +1371,7 @@ final class VoIPCallService {
         DispatchQueue.main.async {
             self.invalidateOutgoingRingingCallTimeout()
             self.outgoingRingingCallTimeoutTimer = Timer.scheduledTimer(
-                withTimeInterval: self.kOutgoingRingingCallTimeout,
+                withTimeInterval: CallTimeouts.outgoingRinging,
                 repeats: false
             ) { [weak self] _ in
                 guard let self else {
@@ -1411,7 +1379,7 @@ final class VoIPCallService {
                 }
                 BackgroundTaskManager.shared.newBackgroundTask(
                     key: kAppVoIPBackgroundTask,
-                    timeout: Int(kOutgoingRingingCallTimeout)
+                    timeout: Int(CallTimeouts.outgoingRinging)
                 ) {
                         
                     DispatchQueue.global(qos: .userInitiated).async {
@@ -1422,7 +1390,6 @@ final class VoIPCallService {
                         let hangupMessage = VoIPCallHangupMessage(
                             contactIdentity: self.callPartnerIdentity,
                             callID: self.callID,
-                            duration: self.callDurationTime != 0 ? UInt(self.callDurationTime) : nil,
                             isOutgoing: true
                         )
                         self.voIPCallSender.sendVoIPCallHangup(hangupMessage: hangupMessage)
@@ -1763,14 +1730,6 @@ final class VoIPCallService {
                             isDataChannelAvailable: false
                         )
                         
-                        // Store call in temporary call history
-                        Task { @MainActor in
-                            await CallHistoryManager(
-                                identity: action.contactIdentity,
-                                businessInjector: self.businessInjector
-                            ).store(callID: self.callID, date: Date())
-                        }
-                        
                         DDLogNotice(
                             "[Call:1to1:VoIPCallService] [cid=\(self.callID)]: Handle new call with \(self.callPartnerIdentity), we are the caller"
                         )
@@ -1837,7 +1796,7 @@ final class VoIPCallService {
                                 self.state = .sendOffer
                                 DispatchQueue.main.async {
                                     self.initCallTimeoutTimer = Timer.scheduledTimer(
-                                        withTimeInterval: self.kInitializingCallTimeout,
+                                        withTimeInterval: CallTimeouts.outgoingOffer,
                                         repeats: false
                                     ) { _ in
                                         BackgroundTaskManager.shared.newBackgroundTask(
@@ -1852,7 +1811,6 @@ final class VoIPCallService {
                                                 let hangupMessage = VoIPCallHangupMessage(
                                                     contactIdentity: self.callPartnerIdentity,
                                                     callID: self.callID,
-                                                    duration: self.callDurationTime != 0 ? UInt(self.callDurationTime) : nil,
                                                     isOutgoing: true
                                                 )
                                                 self.voIPCallSender.sendVoIPCallHangup(hangupMessage: hangupMessage)
@@ -2217,15 +2175,17 @@ final class VoIPCallService {
             if action.contactIdentity == callPartnerIdentity {
                 state = .rejectedUnknown
             }
-        case .rejectTimeout:
+        case let .rejectTimeout(sendMessage: send):
             reason = .timeout
             if action.contactIdentity == callPartnerIdentity {
                 state = .rejectedTimeout
             }
+            sendMessage = send
         case let .reject(sendMessage: send):
             reason = .reject
             if action.contactIdentity == callPartnerIdentity {
-                state = .rejectedTimeout
+                // A silent reject (busy, DND, setup failed) is a missed call for the user, a sent one is their decline
+                state = send ? .rejected : .rejectedTimeout
             }
             sendMessage = send
         default:
@@ -2258,9 +2218,6 @@ final class VoIPCallService {
                 dismissCallView()
                 disconnectPeerConnection()
             }
-        }
-        else {
-            addRejectedMessageToConversation(for: action.contactIdentity, reason: .callMissed)
         }
     }
     
@@ -2750,191 +2707,6 @@ final class VoIPCallService {
         }
     }
     
-    /// Add call message to conversation
-    private func addCallMessageToConversation(oldCallState: CallState) {
-        
-        let entityManager = businessInjector.entityManager
-        let utilities = ConversationActions(businessInjector: businessInjector)
-        
-        switch state {
-        case .idle, .sendOffer, .receivedOffer, .incomingRinging, .outgoingRinging, .sendAnswer, .receivedAnswer, .initializing, .calling, .reconnecting:
-            break
-        case .ended, .remoteEnded:
-            guard ProcessInfoHelper.isRunningForScreenshots == false else {
-                return
-            }
-            
-            // If remoteEnded is incoming at the same time like user tap on end call button
-            if oldCallState == .ended || oldCallState == .remoteEnded {
-                return
-            }
-            
-            var messageRead = true
-            var systemMessage: SystemMessageEntity?
-            
-            entityManager.performAndWaitSave {
-                guard let conversation = entityManager
-                    .conversation(for: self.callPartnerIdentity, createIfNotExisting: true) else {
-                    DDLogError(
-                        "[VoipCallService] Conversation not found for callID: \(self.callID)"
-                    )
-                    return
-                }
-                
-                systemMessage = entityManager.entityCreator.systemMessageEntity(
-                    for: .callEnded,
-                    in: conversation
-                )
-                
-                var callInfo = [
-                    "DateString": DateFormatter.shortStyleTimeNoDate(Date()),
-                    "CallInitiator": NSNumber(booleanLiteral: self.callStartedBySelf),
-                ] as [String: Any]
-                if self.callDurationTime > 0 {
-                    callInfo["CallTime"] = DateFormatter.timeFormatted(self.callDurationTime)
-                }
-                
-                if !self.callStartedBySelf,
-                   self.callDurationTime == 0 {
-                    messageRead = false
-                    conversation.lastUpdate = Date.now
-                }
-                
-                do {
-                    let callInfoData = try JSONSerialization.data(withJSONObject: callInfo, options: .prettyPrinted)
-                    systemMessage?.arg = callInfoData
-                    systemMessage?.isOwn = NSNumber(booleanLiteral: self.callStartedBySelf)
-                    
-                    if let contact = entityManager.entityFetcher.contactEntity(for: self.callPartnerIdentity) {
-                        let cont = Contact(contactEntity: contact)
-                        systemMessage?.forwardSecurityMode = NSNumber(value: cont.forwardSecurityMode.rawValue)
-                    }
-                    
-                    if messageRead {
-                        systemMessage?.read = NSNumber(booleanLiteral: true)
-                        systemMessage?.readDate = Date()
-                    }
-
-                    utilities.unarchive(conversation)
-                }
-                catch {
-                    DDLogError(
-                        "[Call:1to1:VoIPCallService] [cid=\(self.callID)]: Can't add call info to system message"
-                    )
-                }
-            }
-            if !messageRead {
-                DispatchQueue.main.async {
-                    let notificationManager = NotificationManager(businessInjector: BusinessInjector.ui)
-                    notificationManager.updateUnreadMessagesCount(baseMessage: systemMessage)
-                }
-            }
-        case .rejected:
-            entityManager.performAndWait {
-                guard let conversation = entityManager
-                    .conversation(for: self.callPartnerIdentity, createIfNotExisting: true) else {
-                    return
-                }
-                self.addRejectedMessageToConversation(for: self.callPartnerIdentity, reason: .callRejected)
-                utilities.unarchive(conversation)
-            }
-        case .rejectedTimeout:
-            entityManager.performAndWait {
-                guard let conversation = entityManager
-                    .conversation(for: self.callPartnerIdentity, createIfNotExisting: true) else {
-                    return
-                }
-                let reason: SystemMessageEntity.SystemMessageEntityType = self
-                    .callStartedBySelf ? .callRejectedTimeout : .callMissed
-                self.addRejectedMessageToConversation(for: self.callPartnerIdentity, reason: reason)
-                utilities.unarchive(conversation)
-            }
-        case .rejectedUnknown:
-            entityManager.performAndWait {
-                guard let conversation = entityManager
-                    .conversation(for: self.callPartnerIdentity, createIfNotExisting: true) else {
-                    return
-                }
-                let reason: SystemMessageEntity.SystemMessageEntityType = self
-                    .callStartedBySelf ? .callRejectedUnknown : .callMissed
-                self.addRejectedMessageToConversation(for: self.callPartnerIdentity, reason: reason)
-                utilities.unarchive(conversation)
-            }
-        case .microphoneDisabled:
-            entityManager.performAndWait {
-                guard let conversation = entityManager
-                    .conversation(for: self.callPartnerIdentity, createIfNotExisting: true) else {
-                    return
-                }
-                utilities.unarchive(conversation)
-            }
-        }
-    }
-    
-    private func addRejectedMessageToConversation(
-        for callPartnerIdentity: String,
-        reason: SystemMessageEntity.SystemMessageEntityType
-    ) {
-        var systemMessage: SystemMessageEntity?
-        
-        let entityManager = businessInjector.entityManager
-        entityManager.performAndWaitSave {
-            guard let conversation = entityManager.conversation(for: callPartnerIdentity, createIfNotExisting: true),
-                  let contact = entityManager.entityFetcher.contactEntity(for: callPartnerIdentity) else {
-                DDLogError(
-                    "[Call:1to1:VoIPCallService] [cid=\(self.callID)]: Can't add rejected message because conversation is nil"
-                )
-                return
-            }
-            
-            systemMessage = entityManager.entityCreator.systemMessageEntity(
-                for: reason,
-                in: conversation
-            )
-            
-            let callInfo = [
-                "DateString": DateFormatter.shortStyleTimeNoDate(Date()),
-                "CallInitiator": NSNumber(booleanLiteral: self.callStartedBySelf),
-            ] as [String: Any]
-                
-            do {
-                let callInfoData = try JSONSerialization.data(withJSONObject: callInfo, options: .prettyPrinted)
-                systemMessage?.arg = callInfoData
-                systemMessage?.isOwn = NSNumber(booleanLiteral: self.callStartedBySelf)
-                    
-                let cont = Contact(contactEntity: contact)
-                systemMessage?.forwardSecurityMode = NSNumber(value: cont.forwardSecurityMode.rawValue)
-                    
-                if reason != .callMissed,
-                   reason != .callRejectedBusy,
-                   reason != .callRejectedTimeout,
-                   reason != .callRejectedDisabled {
-                    systemMessage?.read = true
-                    systemMessage?.readDate = Date()
-                }
-                    
-                if reason == .callMissed {
-                    conversation.lastUpdate = Date.now
-                }
-            }
-            catch {
-                DDLogError(
-                    "[Call:1to1:VoIPCallService] [cid=\(self.callID)]: Deserialize call info failed with: \(error)"
-                )
-            }
-        }
-        
-        if reason == .callMissed ||
-            reason == .callRejectedBusy ||
-            reason == .callRejectedTimeout ||
-            reason == .callRejectedDisabled {
-            DispatchQueue.main.async {
-                let notificationManager = NotificationManager(businessInjector: BusinessInjector.ui)
-                notificationManager.updateUnreadMessagesCount(baseMessage: systemMessage)
-            }
-        }
-    }
-    
     private func addUnknownCallIceCandidatesMessages(message: VoIPCallIceCandidatesMessage) {
         receivedIceCandidatesLockQueue.sync {
             guard let identity = message.contactIdentity else {
@@ -2956,7 +2728,6 @@ final class VoIPCallService {
             let hangupMessage = VoIPCallHangupMessage(
                 contactIdentity: callPartnerIdentity,
                 callID: callID,
-                duration: self.callDurationTime != 0 ? UInt(self.callDurationTime) : nil,
                 isOutgoing: true
             )
             voIPCallSender.sendVoIPCallHangup(hangupMessage: hangupMessage, wait: false)
@@ -3204,21 +2975,6 @@ extension VoIPCallService: VoIPCallPeerConnectionClientDelegate {
         }
         
         debugPrint(threemaVideoCallSignalingMessage)
-    }
-    
-    private func storeCallInTempHistory(offer: VoIPCallOfferMessage) {
-        Task {
-            if let contactIdentity = offer.contactIdentity {
-                DDLogNotice(
-                    "[Call:1to1:VoIPCallService] [cid=\(offer.callID)]: Start add callID to CallHistory"
-                )
-                await CallHistoryManager(identity: contactIdentity, businessInjector: businessInjector)
-                    .store(callID: offer.callID, date: Date())
-                DDLogNotice(
-                    "[Call:1to1:VoIPCallService] [cid=\(offer.callID)]: End add callID to CallHistory"
-                )
-            }
-        }
     }
 }
 

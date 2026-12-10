@@ -28,6 +28,9 @@ public struct Dependencies: @unchecked Sendable {
     /// The one owner of the process-wide audio session.
     let audioSessionManager: any AudioSessionManagerProtocol
 
+    /// Keeps the screen on while the group call screen is shown, shared with the app's other features
+    let idleTimer: any GroupCallIdleTimerProtocol
+
     // MARK: - Lifecycle
     
     public init(
@@ -42,7 +45,8 @@ public struct Dependencies: @unchecked Sendable {
         groupCallSessionHelper: any GroupCallSessionHelperProtocol,
         groupCallBundleUtil: any GroupCallBundleUtilProtocol,
         isRunningForScreenshots: Bool,
-        audioSessionManager: any AudioSessionManagerProtocol
+        audioSessionManager: any AudioSessionManagerProtocol,
+        idleTimer: any GroupCallIdleTimerProtocol
     ) {
         self.groupCallsHTTPClientAdapter = groupCallsHTTPClientAdapter
         self.httpHelper = httpHelper
@@ -56,5 +60,6 @@ public struct Dependencies: @unchecked Sendable {
         self.groupCallBundleUtil = groupCallBundleUtil
         self.isRunningForScreenshots = isRunningForScreenshots
         self.audioSessionManager = audioSessionManager
+        self.idleTimer = idleTimer
     }
 }

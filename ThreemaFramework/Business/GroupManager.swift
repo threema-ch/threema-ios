@@ -237,6 +237,26 @@ public final class GroupManager: NSObject, GroupManagerProtocol {
             let fetchedIdentities = try await fetchContacts(for: identitiesToFetch)
 
             return try await entityManager.performSave {
+                // Throw before changing anything, otherwise the partial update stays in the context and is
+                // persisted by its next save
+                let isIdentitySkipped: (String) -> Bool = { identity in
+                    fetchedIdentities.contains { contactState in
+                        if case .revokedOrInvalid(identity) = contactState {
+                            return true
+                        }
+                        else if case .blocked(identity) = contactState {
+                            return true
+                        }
+                        return false
+                    }
+                }
+                for memberIdentity in allMembers where !memberIdentity.elementsEqual(self.myIdentityStore.identity) {
+                    if self.entityManager.entityFetcher.contactEntity(for: memberIdentity) == nil,
+                       !isIdentitySkipped(memberIdentity) {
+                        throw GroupError.contactForMemberMissing
+                    }
+                }
+
                 let conversation: ConversationEntity
                 if let existingConversation = self.entityManager.entityFetcher.conversationEntity(
                     for: groupIdentity,
@@ -316,23 +336,9 @@ public final class GroupManager: NSObject, GroupManagerProtocol {
                     }
 
                     guard let contact = self.entityManager.entityFetcher.contactEntity(for: memberIdentity) else {
-                        let isIdentityRevoked = fetchedIdentities.contains { contactState in
-                            if case .revokedOrInvalid(memberIdentity) = contactState {
-                                return true
-                            }
-                            else if case .blocked(memberIdentity) = contactState {
-                                return true
-                            }
-                            return false
-                        }
-                        if isIdentityRevoked {
-                            // Do nothing because the contact never existed or was revoked or blocked
-                            DDLogVerbose("Skip invalid, revoked or blocked contact")
-                            continue
-                        }
-                        else {
-                            throw GroupError.contactForMemberMissing
-                        }
+                        // Checked above: the contact never existed or was revoked or blocked
+                        DDLogVerbose("Skip invalid, revoked or blocked contact")
+                        continue
                     }
 
                     conversation.members?.insert(contact)
@@ -1537,9 +1543,11 @@ public final class GroupManager: NSObject, GroupManagerProtocol {
     
     /// Caution: Use this only for testing!
     public func deleteAllSyncRequestRecords() {
-        if let entities = entityManager.entityFetcher.lastGroupSyncRequestEntities() {
-            for entity in entities {
-                entityManager.entityDestroyer.delete(lastGroupSyncRequestEntity: entity)
+        entityManager.performAndWait {
+            if let entities = self.entityManager.entityFetcher.lastGroupSyncRequestEntities() {
+                for entity in entities {
+                    self.entityManager.entityDestroyer.delete(lastGroupSyncRequestEntity: entity)
+                }
             }
         }
     }

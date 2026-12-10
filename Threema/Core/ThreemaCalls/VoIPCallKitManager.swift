@@ -32,6 +32,10 @@ final class VoIPCallKitManager: NSObject {
     /// know about yet.
     private(set) var reportedRingingCallID: VoIPCallID?
 
+    /// When each ringing incoming call was reported to CallKit, which ends it unanswered after about
+    /// `CallTimeouts.incomingRinging`. Per call, as another call can be reported while one rings.
+    private var incomingCallsReportedAt = [UInt32: Date]()
+
     private var answerAction: CXAnswerCallAction?
 
     /// When true, the hold/unhold cycle is being used to force CallKit to reactivate the audio
@@ -46,6 +50,9 @@ final class VoIPCallKitManager: NSObject {
     
     private let businessLayerWaitTimeout: TimeInterval
 
+    /// Current time, injected so tests can control it
+    private let now: () -> Date
+
     // MARK: - Lifecycle
     
     init(
@@ -55,11 +62,13 @@ final class VoIPCallKitManager: NSObject {
             RemoteSecretProvider.isRemoteSecretManagerSet && MyIdentityStore.shared().identity != nil
         },
         
-        businessLayerWaitTimeout: TimeInterval = 3.0
+        businessLayerWaitTimeout: TimeInterval = 3.0,
+        now: @escaping () -> Date = { .now }
     ) {
         self.audioSessionManager = audioSessionManager
         self.isBusinessLayerUsable = isBusinessLayerUsable
         self.businessLayerWaitTimeout = businessLayerWaitTimeout
+        self.now = now
         self.provider = CXProvider(configuration: VoIPCallKitManager.providerConfiguration())
         self.callController = CXCallController()
         self.callIDService = CallIDService()
@@ -148,6 +157,7 @@ extension VoIPCallKitManager {
         let (uuid, isNew) = callIDService.uuid(for: callID)
         if isNew {
             DDLogNotice("[Call:1to1:CallKit] [cid=\(callID)]: Report new incoming call -> (callUUUID=\(uuid)")
+            incomingCallsReportedAt[callID.callID] = now()
             provider.reportNewIncomingCall(with: uuid, update: update) { error in
                 if let error {
                     DDLogError(
@@ -252,6 +262,7 @@ extension VoIPCallKitManager {
 
         reportedCallPartnerIdentity = nil
         reportedRingingCallID = nil
+        incomingCallsReportedAt[callID.callID] = nil
         let (uuid, isNew) = callIDService.uuid(for: callID)
 
         guard !isNew else {
@@ -407,6 +418,17 @@ extension VoIPCallKitManager {
                 identity
             }
         }
+    }
+
+    /// Whether an end of `callID` now is CallKit ending the unanswered call itself rather than the user declining it
+    ///
+    /// CallKit does not tell the two apart. It ends an unanswered call about `CallTimeouts.incomingRinging` after the
+    /// report, usually while the app is suspended and its own incoming call timeout cannot fire.
+    func isRingTimeout(of callID: VoIPCallID) -> Bool {
+        guard let reportedAt = incomingCallsReportedAt[callID.callID] else {
+            return false
+        }
+        return now().timeIntervalSince(reportedAt) >= CallTimeouts.incomingRinging - 1
     }
 
     func waitForBusinessLayer(callID: VoIPCallID) async -> Bool {
@@ -608,6 +630,8 @@ extension VoIPCallKitManager: CXProviderDelegate {
 
             let isDeclineOfReportedCall = reportedRingingCallID?.callID == currentCallID.callID
             reportedRingingCallID = nil
+            let isRingTimeout = isRingTimeout(of: currentCallID)
+            incomingCallsReportedAt[actionCallID.callID] = nil
 
             let state = VoIPCallStateManager.shared.currentCallState()
             switch state {
@@ -652,8 +676,24 @@ extension VoIPCallKitManager: CXProviderDelegate {
                     currentState == .incomingRinging ||
                     (currentState == .idle && isDeclineOfReportedCall)
 
+                if isDeclineWhileRinging, isRingTimeout {
+                    DDLogNotice("[Call:1to1:CallKit] [cid=\(currentCallID)]: CallKit ended the unanswered call")
+                }
+
                 let userAction =
-                    if isDeclineWhileRinging {
+                    if isDeclineWhileRinging, isRingTimeout {
+                        // Nobody picked up within the ring time, so the other devices stop ringing as well
+                        VoIPCallUserAction(
+                            action: .rejectTimeout(sendMessage: true),
+                            contactIdentity: contactIdentity,
+                            callID: currentCallID,
+                            completion: {
+                                action.fulfill()
+                                self.removePendingActions(for: action.callUUID)
+                            }
+                        )
+                    }
+                    else if isDeclineWhileRinging {
                         // User tapped end call in CallKit. We send the reject message, so the other devices stop
                         // ringing.
                         VoIPCallUserAction(

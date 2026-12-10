@@ -115,8 +115,6 @@ Before starting, if you don't have [homebrew](https://brew.sh), check out their 
    mise run dependencies
    ```
 
-   Besides building our Rust dependencies, this downloads the `WebRTC.xcframework` if it is missing. (If you want to build WebRTC yourself see [BUILD_WEBRTC.md](BUILD_WEBRTC.md).)
-
 To uninstall the dependencies you can run `mise run dependencies-clean`.
 
 ### 2. Setup Project

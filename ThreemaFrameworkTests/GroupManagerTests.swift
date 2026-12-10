@@ -347,11 +347,13 @@ final class GroupManagerTests: XCTestCase {
         
         // Only the rejectedBy from the leaving member should be removed
         
-        let actualBaseMessage = try XCTUnwrap(
-            entityManager.entityFetcher.message(with: messageID, in: resultGrp.conversation)
-        )
-        XCTAssertTrue(actualBaseMessage.sendFailed?.boolValue ?? false)
-        XCTAssertEqual(1, actualBaseMessage.rejectedBy?.count ?? -1)
+        try entityManager.performAndWait {
+            let actualBaseMessage = try XCTUnwrap(
+                entityManager.entityFetcher.message(with: messageID, in: resultGrp.conversation)
+            )
+            XCTAssertTrue(actualBaseMessage.sendFailed?.boolValue ?? false)
+            XCTAssertEqual(1, actualBaseMessage.rejectedBy?.count ?? -1)
+        }
     }
 
     /// Spec: https://clients.pages.threema.dev/protocols/threema-protocols/structbuf/csp/#m:e2e:group-setup
@@ -646,11 +648,13 @@ final class GroupManagerTests: XCTestCase {
         XCTAssertFalse(grp.isSelfMember)
         XCTAssertFalse(grp.isNoteGroup)
         
-        let actualBaseMessage = try XCTUnwrap(
-            entityManager.entityFetcher.message(with: messageID, in: grp.conversation)
-        )
-        XCTAssertFalse(actualBaseMessage.sendFailed?.boolValue ?? true)
-        XCTAssertEqual(0, actualBaseMessage.rejectedBy?.count ?? -1)
+        try entityManager.performAndWait {
+            let actualBaseMessage = try XCTUnwrap(
+                entityManager.entityFetcher.message(with: messageID, in: grp.conversation)
+            )
+            XCTAssertFalse(actualBaseMessage.sendFailed?.boolValue ?? true)
+            XCTAssertEqual(0, actualBaseMessage.rejectedBy?.count ?? -1)
+        }
     }
     
     func testReceiveGroupSetupWithRevokedMember() async throws {
@@ -870,9 +874,18 @@ final class GroupManagerTests: XCTestCase {
                 systemMessageDate: Date(),
                 sourceCaller: .local
             )
-        ) { _ in
-//            XCTAssertEqual((error as NSError).code, (expectedError as NSError).code)
+        ) { error in
+            guard case GroupManager.GroupError.contactForMemberMissing = error else {
+                XCTFail("Unexpected error: \(error)")
+                return
+            }
         }
+
+        let entityManager = testDatabase.backgroundEntityManager
+        let hasUnsavedChanges = entityManager.performAndWait {
+            entityManager.dbContext.current.hasChanges
+        }
+        XCTAssertFalse(hasUnsavedChanges)
     }
 
     func testSetName() async throws {
@@ -1445,11 +1458,13 @@ final class GroupManagerTests: XCTestCase {
         XCTAssertTrue(group.allMemberIdentities.contains("MEMBER02"))
         XCTAssertFalse(group.allMemberIdentities.contains(leavingMember))
 
-        let actualBaseMessage = try XCTUnwrap(
-            entityManager.entityFetcher.message(with: messageID, in: group.conversation)
-        )
-        XCTAssertFalse(actualBaseMessage.sendFailed?.boolValue ?? true)
-        XCTAssertEqual(0, actualBaseMessage.rejectedBy?.count ?? -1)
+        try entityManager.performAndWait {
+            let actualBaseMessage = try XCTUnwrap(
+                entityManager.entityFetcher.message(with: messageID, in: group.conversation)
+            )
+            XCTAssertFalse(actualBaseMessage.sendFailed?.boolValue ?? true)
+            XCTAssertEqual(0, actualBaseMessage.rejectedBy?.count ?? -1)
+        }
     }
 
     // Spec: https://clients.pages.threema.dev/protocols/threema-protocols/structbuf/csp/#m:e2e:group-leave
@@ -1688,17 +1703,19 @@ final class GroupManagerTests: XCTestCase {
         
         // All rejectedBys should be removed
         
-        let actualBaseMessage1 = try XCTUnwrap(
-            entityManager.entityFetcher.message(with: messageID1, in: group.conversation)
-        )
-        XCTAssertFalse(actualBaseMessage1.sendFailed?.boolValue ?? true)
-        XCTAssertEqual(0, actualBaseMessage1.rejectedBy?.count ?? -1)
-        
-        let actualBaseMessage2 = try XCTUnwrap(
-            entityManager.entityFetcher.message(with: messageID2, in: group.conversation)
-        )
-        XCTAssertFalse(actualBaseMessage2.sendFailed?.boolValue ?? true)
-        XCTAssertEqual(0, actualBaseMessage2.rejectedBy?.count ?? -1)
+        try entityManager.performAndWait {
+            let actualBaseMessage1 = try XCTUnwrap(
+                entityManager.entityFetcher.message(with: messageID1, in: group.conversation)
+            )
+            XCTAssertFalse(actualBaseMessage1.sendFailed?.boolValue ?? true)
+            XCTAssertEqual(0, actualBaseMessage1.rejectedBy?.count ?? -1)
+
+            let actualBaseMessage2 = try XCTUnwrap(
+                entityManager.entityFetcher.message(with: messageID2, in: group.conversation)
+            )
+            XCTAssertFalse(actualBaseMessage2.sendFailed?.boolValue ?? true)
+            XCTAssertEqual(0, actualBaseMessage2.rejectedBy?.count ?? -1)
+        }
     }
 
     func testDissolveAsAdminTwoMembers() async throws {
@@ -2844,22 +2861,25 @@ final class GroupManagerTests: XCTestCase {
 
         XCTAssertEqual(grp.groupID, expectedGroupIdentity.id)
 
-        let conversation = entityManager.entityFetcher.conversationEntity(
-            for: grp.groupIdentity, myIdentity: myIdentityStoreMock.identity
-        )
-        
-        XCTAssertNotNil(conversation)
+        entityManager.performAndWait {
+            let conversation = entityManager.entityFetcher.conversationEntity(
+                for: grp.groupIdentity, myIdentity: myIdentityStoreMock.identity
+            )
 
-        let lastMessage = MessageFetcher(for: conversation!, with: entityManager).lastMessage() as! SystemMessageEntity
-        
-        XCTAssertEqual(grp.groupIdentity, expectedGroupIdentity)
-        XCTAssertEqual(grp.allMemberIdentities.count, 1)
-        XCTAssertTrue(grp.allMemberIdentities.contains(myIdentityStoreMock.identity))
-        XCTAssertNil(grp.lastSyncRequest)
-        XCTAssertEqual(
-            lastMessage.type,
-            NSNumber(value: SystemMessageEntity.SystemMessageEntityType.startNoteGroupInfo.rawValue)
-        )
+            XCTAssertNotNil(conversation)
+
+            let lastMessage = MessageFetcher(for: conversation!, with: entityManager)
+                .lastMessage() as! SystemMessageEntity
+
+            XCTAssertEqual(grp.groupIdentity, expectedGroupIdentity)
+            XCTAssertEqual(grp.allMemberIdentities.count, 1)
+            XCTAssertTrue(grp.allMemberIdentities.contains(myIdentityStoreMock.identity))
+            XCTAssertNil(grp.lastSyncRequest)
+            XCTAssertEqual(
+                lastMessage.type,
+                NSNumber(value: SystemMessageEntity.SystemMessageEntityType.startNoteGroupInfo.rawValue)
+            )
+        }
     }
     
     func testAddMemberToNoteGroup() async throws {
@@ -2911,26 +2931,29 @@ final class GroupManagerTests: XCTestCase {
             return
         }
 
-        let conversation = entityManager.entityFetcher.conversationEntity(
-            for: grp.groupIdentity, myIdentity: myIdentityStoreMock.identity
-        )
-        XCTAssertNotNil(conversation)
-        
-        let messageFetcher = MessageFetcher(for: conversation!, with: entityManager)
-        var endNoteGroupInfoCount = 0
-        for message in messageFetcher.messages(at: 0, count: messageFetcher.count()) {
-            if let tmpMessage = message as? SystemMessageEntity,
-               tmpMessage.type
-               .isEqual(to: NSNumber(value: SystemMessageEntity.SystemMessageEntityType.endNoteGroupInfo.rawValue)) {
-                endNoteGroupInfoCount += 1
+        entityManager.performAndWait {
+            let conversation = entityManager.entityFetcher.conversationEntity(
+                for: grp.groupIdentity, myIdentity: myIdentityStoreMock.identity
+            )
+            XCTAssertNotNil(conversation)
+
+            let messageFetcher = MessageFetcher(for: conversation!, with: entityManager)
+            var endNoteGroupInfoCount = 0
+            for message in messageFetcher.messages(at: 0, count: messageFetcher.count()) {
+                if let tmpMessage = message as? SystemMessageEntity,
+                   tmpMessage.type.isEqual(
+                       to: NSNumber(value: SystemMessageEntity.SystemMessageEntityType.endNoteGroupInfo.rawValue)
+                   ) {
+                    endNoteGroupInfoCount += 1
+                }
             }
+
+            XCTAssertEqual(grp.groupIdentity, expectedGroupIdentity)
+            XCTAssertEqual(grp.allMemberIdentities.count, expectedNewMembers.count + 1)
+            XCTAssertTrue(grp.allMemberIdentities.contains(myIdentityStoreMock.identity))
+            XCTAssertNil(grp.lastSyncRequest)
+            XCTAssertEqual(endNoteGroupInfoCount, 1)
         }
-        
-        XCTAssertEqual(grp.groupIdentity, expectedGroupIdentity)
-        XCTAssertEqual(grp.allMemberIdentities.count, expectedNewMembers.count + 1)
-        XCTAssertTrue(grp.allMemberIdentities.contains(myIdentityStoreMock.identity))
-        XCTAssertNil(grp.lastSyncRequest)
-        XCTAssertEqual(endNoteGroupInfoCount, 1)
     }
     
     func testRemoveMemberFromNoteGroup() async throws {
@@ -2981,26 +3004,29 @@ final class GroupManagerTests: XCTestCase {
             return
         }
 
-        let conversation = entityManager.entityFetcher.conversationEntity(
-            for: grp.groupIdentity, myIdentity: myIdentityStoreMock.identity
-        )
-        XCTAssertNotNil(conversation)
-        
-        let messageFetcher = MessageFetcher(for: conversation!, with: entityManager)
-        var startNoteGroupInfoCount = 0
-        for message in messageFetcher.messages(at: 0, count: messageFetcher.count()) {
-            if let tmpMessage = message as? SystemMessageEntity,
-               tmpMessage.type
-               .isEqual(to: NSNumber(value: SystemMessageEntity.SystemMessageEntityType.startNoteGroupInfo.rawValue)) {
-                startNoteGroupInfoCount += 1
+        entityManager.performAndWait {
+            let conversation = entityManager.entityFetcher.conversationEntity(
+                for: grp.groupIdentity, myIdentity: myIdentityStoreMock.identity
+            )
+            XCTAssertNotNil(conversation)
+
+            let messageFetcher = MessageFetcher(for: conversation!, with: entityManager)
+            var startNoteGroupInfoCount = 0
+            for message in messageFetcher.messages(at: 0, count: messageFetcher.count()) {
+                if let tmpMessage = message as? SystemMessageEntity,
+                   tmpMessage.type.isEqual(
+                       to: NSNumber(value: SystemMessageEntity.SystemMessageEntityType.startNoteGroupInfo.rawValue)
+                   ) {
+                    startNoteGroupInfoCount += 1
+                }
             }
+
+            XCTAssertEqual(grp.groupIdentity, expectedGroupIdentity)
+            XCTAssertEqual(grp.allMemberIdentities.count, 1)
+            XCTAssertTrue(grp.allMemberIdentities.contains(myIdentityStoreMock.identity))
+            XCTAssertNil(grp.lastSyncRequest)
+            XCTAssertEqual(startNoteGroupInfoCount, 1)
         }
-        
-        XCTAssertEqual(grp.groupIdentity, expectedGroupIdentity)
-        XCTAssertEqual(grp.allMemberIdentities.count, 1)
-        XCTAssertTrue(grp.allMemberIdentities.contains(myIdentityStoreMock.identity))
-        XCTAssertNil(grp.lastSyncRequest)
-        XCTAssertEqual(startNoteGroupInfoCount, 1)
     }
     
     func testAddAndRemoveMemberFromNoteGroup() async throws {
@@ -3058,33 +3084,35 @@ final class GroupManagerTests: XCTestCase {
             return
         }
 
-        let conversation = entityManager.entityFetcher.conversationEntity(
-            for: grp.groupIdentity, myIdentity: myIdentityStoreMock.identity
-        )
-        XCTAssertNotNil(conversation)
-        
-        let messageFetcher = MessageFetcher(for: conversation!, with: entityManager)
-        var startNoteGroupInfoCount = 0
-        var endNoteGroupInfoCount = 0
-        for message in messageFetcher.messages(at: 0, count: messageFetcher.count()) {
-            if let tmpMessage = message as? SystemMessageEntity {
-                switch tmpMessage.type.intValue {
-                case SystemMessageEntity.SystemMessageEntityType.startNoteGroupInfo.rawValue:
-                    startNoteGroupInfoCount += 1
-                case SystemMessageEntity.SystemMessageEntityType.endNoteGroupInfo.rawValue:
-                    endNoteGroupInfoCount += 1
-                default: break
+        entityManager.performAndWait {
+            let conversation = entityManager.entityFetcher.conversationEntity(
+                for: grp.groupIdentity, myIdentity: myIdentityStoreMock.identity
+            )
+            XCTAssertNotNil(conversation)
+
+            let messageFetcher = MessageFetcher(for: conversation!, with: entityManager)
+            var startNoteGroupInfoCount = 0
+            var endNoteGroupInfoCount = 0
+            for message in messageFetcher.messages(at: 0, count: messageFetcher.count()) {
+                if let tmpMessage = message as? SystemMessageEntity {
+                    switch tmpMessage.type.intValue {
+                    case SystemMessageEntity.SystemMessageEntityType.startNoteGroupInfo.rawValue:
+                        startNoteGroupInfoCount += 1
+                    case SystemMessageEntity.SystemMessageEntityType.endNoteGroupInfo.rawValue:
+                        endNoteGroupInfoCount += 1
+                    default: break
+                    }
                 }
             }
+
+            XCTAssertEqual(grp.groupIdentity, expectedGroupIdentity)
+            XCTAssertEqual(grp.allMemberIdentities.count, 1)
+            XCTAssertTrue(grp.allMemberIdentities.contains(myIdentityStoreMock.identity))
+            XCTAssertTrue(grp.isNoteGroup)
+            XCTAssertNil(grp.lastSyncRequest)
+            XCTAssertEqual(startNoteGroupInfoCount, 2)
+            XCTAssertEqual(endNoteGroupInfoCount, 1)
         }
-        
-        XCTAssertEqual(grp.groupIdentity, expectedGroupIdentity)
-        XCTAssertEqual(grp.allMemberIdentities.count, 1)
-        XCTAssertTrue(grp.allMemberIdentities.contains(myIdentityStoreMock.identity))
-        XCTAssertTrue(grp.isNoteGroup)
-        XCTAssertNil(grp.lastSyncRequest)
-        XCTAssertEqual(startNoteGroupInfoCount, 2)
-        XCTAssertEqual(endNoteGroupInfoCount, 1)
     }
 
     func testSyncNoteGroupWhenMultiDeviceIsActivated() async throws {

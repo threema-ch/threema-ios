@@ -55,14 +55,18 @@
     id<MessageProcessorDelegate> messageProcessorDelegate;
     int maxBytesToDecrypt;
     int timeoutDownloadThumbnail;
-    GroupManager *groupManager;
+    id<GroupManagerProtocolObjc> groupManager;
     EntityManager *entityManager;
     ForwardSecurityMessageProcessor *fsmp;
     id<NonceGuardProtocolObjc> nonceGuard;
+    id<MyIdentityStoreProtocol> myIdentityStore;
+    id<UserSettingsProtocol> userSettings;
+    id<ContactStoreProtocol> contactStore;
+    id<ServerConnectorProtocol> serverConnector;
 }
 
-- (instancetype)initWith:(id<MessageProcessorDelegate>)messageProcessorDelegate groupManager:(NSObject *)groupManagerObject entityManager:(NSObject *)entityManagerObject fsmp:(NSObject*)fsmp nonceGuard:(NSObject*)nonceGuardObject {
-    NSAssert([groupManagerObject isKindOfClass:[GroupManager class]], @"Object must be type of GroupManager");
+- (instancetype)initWith:(id<MessageProcessorDelegate>)messageProcessorDelegate groupManager:(NSObject *)groupManagerObject entityManager:(NSObject *)entityManagerObject fsmp:(NSObject*)fsmp nonceGuard:(NSObject*)nonceGuardObject myIdentityStore:(id<MyIdentityStoreProtocol>)myIdentityStore userSettings:(id<UserSettingsProtocol>)userSettings contactStore:(id<ContactStoreProtocol>)contactStore serverConnector:(id<ServerConnectorProtocol>)serverConnector {
+    NSAssert([groupManagerObject conformsToProtocol:@protocol(GroupManagerProtocolObjc)], @"Object must implement GroupManagerProtocolObjc");
     NSAssert([entityManagerObject isKindOfClass:[EntityManager class]], @"Object must be type of EntityManager");
     NSAssert([fsmp isKindOfClass:[ForwardSecurityMessageProcessor class]], @"Object must be type of ForwardSecurityMessageProcessor");
     NSAssert([nonceGuardObject conformsToProtocol:@protocol(NonceGuardProtocolObjc)], @"Object must implement NonceGuardProtocolObjc");
@@ -72,10 +76,14 @@
         self->messageProcessorDelegate = messageProcessorDelegate;
         self->maxBytesToDecrypt = 0;
         self->timeoutDownloadThumbnail = 0;
-        self->groupManager = (GroupManager*)groupManagerObject;
+        self->groupManager = (id<GroupManagerProtocolObjc>)groupManagerObject;
         self->entityManager = (EntityManager*)entityManagerObject;
         self->fsmp = (ForwardSecurityMessageProcessor*)fsmp;
         self->nonceGuard = (id<NonceGuardProtocolObjc>)nonceGuardObject;
+        self->myIdentityStore = myIdentityStore;
+        self->userSettings = userSettings;
+        self->contactStore = contactStore;
+        self->serverConnector = serverConnector;
     }
     return self;
 }
@@ -89,7 +97,7 @@
     
     ContactAcquaintanceLevel acquaintanceLevel = boxedMessage.flags & MESSAGE_FLAG_GROUP ? ContactAcquaintanceLevelGroupOrDeleted : ContactAcquaintanceLevelDirect;
 
-    [[ContactStore sharedContactStore] fetchPublicKeyForIdentity:boxedMessage.fromIdentity acquaintanceLevel:acquaintanceLevel entityManager:entityManager ignoreBlockUnknown:false onCompletion:^(NSData *publicKey) {
+    [contactStore fetchPublicKeyForIdentity:boxedMessage.fromIdentity acquaintanceLevel:acquaintanceLevel entityManager:entityManager ignoreBlockUnknown:false onCompletion:^(NSData *publicKey) {
         NSAssert(!([NSThread isMainThread] == YES), @"Should not running in main thread");
 
         [entityManager perform:^{
@@ -218,7 +226,7 @@
 
         /* Update public nickname in contact, if necessary */
         if (amsg.allowSendingProfile == YES) {
-            [[ContactStore sharedContactStore] updateNickname:amsg.fromIdentity nickname:amsg.pushFromName];
+            [contactStore updateNickname:amsg.fromIdentity nickname:amsg.pushFromName];
         }
         
         // Process Group Messages
@@ -331,7 +339,7 @@ Process incoming message.
 
     // Get and validate sender, receiver and conversation for the incoming message, if is not a special contact
     if (![PredefinedContactsObjC isSpecialContactWithIdentity:amsg.fromIdentity]) {
-        conversation = [entityManager existingConversationSenderReceiverFor:amsg sender:&sender receiver:&receiver myIdentity:[[MyIdentityStore sharedMyIdentityStore] identity]];
+        conversation = [entityManager existingConversationSenderReceiverFor:amsg sender:&sender receiver:&receiver myIdentity:myIdentityStore.identity];
 
         if (sender == nil) {
             onError([ThreemaError threemaError:@"Sender not found as contact"], nil);
@@ -354,7 +362,7 @@ Process incoming message.
         // Automatic sync is only once a day
         [entityManager performAndWait:^{
             if (sender.contactState == ContactStateInactive) {
-                [[ContactStore sharedContactStore] updateStateToActiveFor:sender entityManager:entityManager];
+                [contactStore updateStateToActiveForContactObject:sender entityManagerObject:entityManager];
             }
         }];
 
@@ -365,7 +373,7 @@ Process incoming message.
     }
 
     if ([amsg isKindOfClass:[BoxTextMessage class]]) {
-        [entityManager getOrCreateMessageFor:amsg sender:sender conversation:conversation thumbnail:nil myIdentity: [MyIdentityStore.sharedMyIdentityStore identity] onCompletion:^(BaseMessageEntity *message) {
+        [entityManager getOrCreateMessageFor:amsg sender:sender conversation:conversation thumbnail:nil myIdentity: myIdentityStore.identity onCompletion:^(BaseMessageEntity *message) {
             [self finalizeMessage:message inConversation:conversation fromBoxMessage:amsg onCompletion:^{
                 onCompletion(nil);
             }];
@@ -385,7 +393,7 @@ Process incoming message.
             onError(error, nil);
         }];
     } else if ([amsg isKindOfClass:[BoxLocationMessage class]]) {
-        [entityManager getOrCreateMessageFor:amsg sender:sender conversation:conversation thumbnail:nil myIdentity: [MyIdentityStore.sharedMyIdentityStore identity] onCompletion:^(BaseMessageEntity *message) {
+        [entityManager getOrCreateMessageFor:amsg sender:sender conversation:conversation thumbnail:nil myIdentity: myIdentityStore.identity onCompletion:^(BaseMessageEntity *message) {
             LocationMessageEntity *locationMessage = (LocationMessageEntity *)message;
             [self finalizeMessage:locationMessage inConversation:conversation fromBoxMessage:amsg onCompletion:^{
                 [self resolveAddressFor:locationMessage onCompletion:^{
@@ -396,7 +404,7 @@ Process incoming message.
             onError(error, nil);
         }];
     } else if ([amsg isKindOfClass:[BoxAudioMessage class]]) {
-        [entityManager getOrCreateMessageFor:amsg sender:sender conversation:conversation thumbnail:nil myIdentity: [MyIdentityStore.sharedMyIdentityStore identity] onCompletion:^(BaseMessageEntity *message) {
+        [entityManager getOrCreateMessageFor:amsg sender:sender conversation:conversation thumbnail:nil myIdentity: myIdentityStore.identity onCompletion:^(BaseMessageEntity *message) {
             [self finalizeMessage:message inConversation:conversation fromBoxMessage:amsg onCompletion:^{
                 onCompletion(nil);
             }];
@@ -482,8 +490,12 @@ Process incoming message.
         // Get related objectID's to mark as dirty objects
         NSSet<NSManagedObjectID *> *relatedObjectIDs = [entityManager relatedObjectIDsForAbstractDeleteMessage:(DeleteMessage *)amsg in:conversation];
 
-        // On error case `onError` will be called and message is `nil`
-        BaseMessageEntity *message = [entityManager deleteMessageFor:amsg conversation:conversation myIdentity: [MyIdentityStore.sharedMyIdentityStore identity] onError:^(NSError * _Nonnull error) {
+        // On error case `onError` or, if the referred message is unknown, `onCompletion` will be called and message is `nil`
+        BaseMessageEntity *message = [entityManager deleteMessageFor:amsg conversation:conversation myIdentity: myIdentityStore.identity onError:^(NSError * _Nonnull error) {
+            if ([self isReferredMessageNotFoundError:error]) {
+                onCompletion(nil);
+                return;
+            }
             onError(error, nil);
         }];
         if (message) {
@@ -496,8 +508,12 @@ Process incoming message.
             }];
         }
     } else if ([amsg isKindOfClass:[EditMessage class]]) {
-        // On error case `onError` will be called and message is `nil`
-        BaseMessageEntity *message = [entityManager editMessageFor:amsg conversation:conversation myIdentity: [MyIdentityStore.sharedMyIdentityStore identity] onError:^(NSError * _Nonnull error) {
+        // On error case `onError` or, if the referred message is unknown, `onCompletion` will be called and message is `nil`
+        BaseMessageEntity *message = [entityManager editMessageFor:amsg conversation:conversation myIdentity: myIdentityStore.identity onError:^(NSError * _Nonnull error) {
+            if ([self isReferredMessageNotFoundError:error]) {
+                onCompletion(nil);
+                return;
+            }
             onError(error, nil);
         }];
         if (message) {
@@ -557,7 +573,7 @@ Process incoming message.
 
 - (void)processIncomingGroupMessage:(AbstractGroupMessage * _Nonnull)amsg onCompletion:(void(^ _Nonnull)(void))onCompletion onError:(void(^ _Nonnull)(NSError * _Nonnull))onError {
     
-    GroupMessageProcessor *groupProcessor = [[GroupMessageProcessor alloc] initWithMessage:amsg myIdentityStore:[MyIdentityStore sharedMyIdentityStore] userSettings:[UserSettings sharedUserSettings] groupManager:groupManager entityManager:entityManager nonceGuard:(NSObject*)nonceGuard];
+    GroupMessageProcessor *groupProcessor = [[GroupMessageProcessor alloc] initWithMessage:amsg myIdentityStore:myIdentityStore userSettings:userSettings groupManager:(NSObject *)groupManager entityManager:entityManager nonceGuard:(NSObject*)nonceGuard];
     [groupProcessor handleMessageOnCompletion:^(BOOL didHandleMessage) {
         if (didHandleMessage) {
             onCompletion();
@@ -567,7 +583,7 @@ Process incoming message.
         // messages not handled by GroupProcessor, e.g. messages that can be processed after delayed group create
         ContactEntity *sender;
         ContactEntity *receiver;
-        ConversationEntity *conversation = [entityManager existingConversationSenderReceiverFor:amsg sender:&sender receiver:&receiver myIdentity:[[MyIdentityStore sharedMyIdentityStore] identity]];
+        ConversationEntity *conversation = [entityManager existingConversationSenderReceiverFor:amsg sender:&sender receiver:&receiver myIdentity:myIdentityStore.identity];
 
         if (sender == nil) {
             onError([ThreemaError threemaError:@"Sender not found as contact"]);
@@ -584,7 +600,7 @@ Process incoming message.
         // Automatic sync is only once a day
         [entityManager performAndWait:^{
             if (sender.contactState == ContactStateInactive) {
-                [[ContactStore sharedContactStore] updateStateToActiveFor:sender entityManager:entityManager];
+                [contactStore updateStateToActiveForContactObject:sender entityManagerObject:entityManager];
             }
 
             DDLogNotice(@"Received group message %@ with %ld members",
@@ -615,11 +631,11 @@ Process incoming message.
                 }
             }];
         } else if ([amsg isKindOfClass:[GroupTextMessage class]]) {
-            [entityManager getOrCreateMessageFor:amsg sender:sender conversation:conversation thumbnail:nil myIdentity: [MyIdentityStore.sharedMyIdentityStore identity] onCompletion:^(BaseMessageEntity *message) {
+            [entityManager getOrCreateMessageFor:amsg sender:sender conversation:conversation thumbnail:nil myIdentity: myIdentityStore.identity onCompletion:^(BaseMessageEntity *message) {
                 [self finalizeMessage:message inConversation:conversation fromBoxMessage:amsg onCompletion:onCompletion];
             } onError:onError];
         } else if ([amsg isKindOfClass:[GroupLocationMessage class]]) {
-            [entityManager getOrCreateMessageFor:amsg sender:sender conversation:conversation thumbnail:nil myIdentity: [MyIdentityStore.sharedMyIdentityStore identity] onCompletion:^(BaseMessageEntity *message) {
+            [entityManager getOrCreateMessageFor:amsg sender:sender conversation:conversation thumbnail:nil myIdentity: myIdentityStore.identity onCompletion:^(BaseMessageEntity *message) {
                 [self finalizeMessage:message inConversation:conversation fromBoxMessage:amsg onCompletion:^{
                     [self resolveAddressFor:(LocationMessageEntity*)message onCompletion:onCompletion];
                 }];
@@ -629,7 +645,7 @@ Process incoming message.
         } else if ([amsg isKindOfClass:[GroupVideoMessage class]]) {
             [self processIncomingVideoMessage:(GroupVideoMessage*)amsg sender:sender conversation:conversation onCompletion:onCompletion onError:onError];
         } else if ([amsg isKindOfClass:[GroupAudioMessage class]]) {
-            [entityManager getOrCreateMessageFor:amsg sender:sender conversation:conversation thumbnail:nil myIdentity: [MyIdentityStore.sharedMyIdentityStore identity] onCompletion:^(BaseMessageEntity *message) {
+            [entityManager getOrCreateMessageFor:amsg sender:sender conversation:conversation thumbnail:nil myIdentity: myIdentityStore.identity onCompletion:^(BaseMessageEntity *message) {
                 [self finalizeMessage:message inConversation:conversation fromBoxMessage:amsg onCompletion:onCompletion];
             } onError:onError];
         } else if ([amsg isKindOfClass:[GroupBallotCreateMessage class]]) {
@@ -672,8 +688,14 @@ Process incoming message.
             // Get related objectID's to mark as dirty objects
             NSSet<NSManagedObjectID *> *relatedObjectIDs = [entityManager relatedObjectIDsForAbstractDeleteMessage:(DeleteGroupMessage *)amsg in:conversation];
 
-            // On error case `onError` will be called and message is `nil`
-            BaseMessageEntity *message = [entityManager deleteMessageFor:amsg conversation:conversation myIdentity: [MyIdentityStore.sharedMyIdentityStore identity] onError:onError];
+            // On error case `onError` or, if the referred message is unknown, `onCompletion` will be called and message is `nil`
+            BaseMessageEntity *message = [entityManager deleteMessageFor:amsg conversation:conversation myIdentity: myIdentityStore.identity onError:^(NSError * _Nonnull error) {
+                if ([self isReferredMessageNotFoundError:error]) {
+                    onCompletion();
+                    return;
+                }
+                onError(error);
+            }];
             if (message) {
                 for (NSManagedObjectID *objectID in relatedObjectIDs) {
                     [messageProcessorDelegate changedManagedObjectID:objectID];
@@ -682,8 +704,14 @@ Process incoming message.
                 [self finalizeMessage:message inConversation:conversation fromBoxMessage:amsg onCompletion:onCompletion];
             }
         } else if ([amsg isKindOfClass:[EditGroupMessage class]]) {
-            // On error case `onError` will be called and message is `nil`
-            BaseMessageEntity *message = [entityManager editMessageFor:amsg conversation:conversation myIdentity: [MyIdentityStore.sharedMyIdentityStore identity] onError:onError];
+            // On error case `onError` or, if the referred message is unknown, `onCompletion` will be called and message is `nil`
+            BaseMessageEntity *message = [entityManager editMessageFor:amsg conversation:conversation myIdentity: myIdentityStore.identity onError:^(NSError * _Nonnull error) {
+                if ([self isReferredMessageNotFoundError:error]) {
+                    onCompletion();
+                    return;
+                }
+                onError(error);
+            }];
             if (message) {
                 [self finalizeMessage:message inConversation:conversation fromBoxMessage:amsg onCompletion:onCompletion];
             }
@@ -719,6 +747,15 @@ Process incoming message.
     }];
 }
 
+/**
+ The referred message of an edit or delete message is unknown on this device.
+
+ Processing such a message completes without changes, so it is still reflected: other devices might know the referred message.
+ */
+- (BOOL)isReferredMessageNotFoundError:(NSError *)error {
+    return error.code == ThreemaProtocolErrorMessageToDeleteNotFound || error.code == ThreemaProtocolErrorMessageToEditNotFound;
+}
+
 - (void)finalizeMessage:(BaseMessageEntity*)message inConversation:(ConversationEntity*)conversation fromBoxMessage:(AbstractMessage*)boxMessage onCompletion:(void(^_Nonnull)(void))onCompletion {
     [messageProcessorDelegate incomingMessageChanged:boxMessage baseMessageEntity:message];
     onCompletion();
@@ -739,7 +776,7 @@ Process incoming message.
     }
 
     BOOL isGroupMessage = [amsg isKindOfClass:[GroupImageMessage class]];
-    [entityManager getOrCreateMessageFor:amsg sender:sender conversation:conversation thumbnail:nil myIdentity: [MyIdentityStore.sharedMyIdentityStore identity] onCompletion:^(BaseMessageEntity *message) {
+    [entityManager getOrCreateMessageFor:amsg sender:sender conversation:conversation thumbnail:nil myIdentity: myIdentityStore.identity onCompletion:^(BaseMessageEntity *message) {
         ImageMessageEntity *imageMessageEntity = (ImageMessageEntity*)message;
 
         [messageProcessorDelegate incomingMessageChanged:amsg baseMessageEntity:imageMessageEntity];
@@ -747,9 +784,9 @@ Process incoming message.
         dispatch_queue_t downloadQueue = dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0);
 
         // An ImageMessage never has a local blob because all note group cabable devices send everything as FileMessage
-        BlobURL *blobUrl = [[BlobURL alloc] initWithServerConnector:[ServerConnector sharedServerConnector] userSettings:[UserSettings sharedUserSettings] queue:downloadQueue];
+        BlobURL *blobUrl = [[BlobURL alloc] initWithServerConnector:serverConnector userSettings:userSettings queue:downloadQueue];
         BlobDownloader *blobDownloader = [[BlobDownloader alloc] initWithBlobURL:blobUrl queue:downloadQueue];
-        ImageMessageProcessor *processor = [[ImageMessageProcessor alloc] initWithBlobDownloader:blobDownloader myIdentityStore:[MyIdentityStore sharedMyIdentityStore] userSettings:[UserSettings sharedUserSettings] entityManager:entityManager];
+        ImageMessageProcessor *processor = [[ImageMessageProcessor alloc] initWithBlobDownloader:blobDownloader myIdentityStore:myIdentityStore userSettings:userSettings entityManager:entityManager];
         [processor downloadImageWithImageMessageID:imageMessageEntity.id in:conversation.objectID imageBlobID:imageMessageEntity.imageBlobId origin:BlobOriginPublic imageBlobEncryptionKey:imageMessageEntity.encryptionKey imageBlobNonce:imageMessageEntity.imageNonce senderPublicKey:sender.publicKey maxBytesToDecrypt:self->maxBytesToDecrypt timeoutDownloadThumbnail:timeoutDownloadThumbnail completion:^(NSError *error) {
 
             if (error != nil) {
@@ -770,7 +807,7 @@ Process incoming message.
         return;
     }
 
-    [entityManager getOrCreateMessageFor:amsg sender:sender conversation:conversation thumbnail:[UIImage imageNamed:@"threema.video.fill"] myIdentity: [MyIdentityStore.sharedMyIdentityStore identity] onCompletion:^(BaseMessageEntity *message) {
+    [entityManager getOrCreateMessageFor:amsg sender:sender conversation:conversation thumbnail:[UIImage imageNamed:@"threema.video.fill"] myIdentity: myIdentityStore.identity onCompletion:^(BaseMessageEntity *message) {
         VideoMessageEntity *videoMessageEntity = (VideoMessageEntity *)message;
 
         [messageProcessorDelegate incomingMessageChanged:amsg baseMessageEntity:videoMessageEntity];
@@ -790,9 +827,9 @@ Process incoming message.
         dispatch_queue_t downloadQueue = dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0);
 
         // A VideoMessage never has a local blob because all note group capable devices send everything as FileMessage
-        BlobURL *blobUrl = [[BlobURL alloc] initWithServerConnector:[ServerConnector sharedServerConnector] userSettings:[UserSettings sharedUserSettings] queue:downloadQueue];
+        BlobURL *blobUrl = [[BlobURL alloc] initWithServerConnector:serverConnector userSettings:userSettings queue:downloadQueue];
         BlobDownloader *blobDownloader = [[BlobDownloader alloc] initWithBlobURL:blobUrl queue:downloadQueue];
-        VideoMessageProcessor *processor = [[VideoMessageProcessor alloc] initWithBlobDownloader:blobDownloader userSettings:[UserSettings sharedUserSettings] entityManager:entityManager];
+        VideoMessageProcessor *processor = [[VideoMessageProcessor alloc] initWithBlobDownloader:blobDownloader userSettings:userSettings entityManager:entityManager];
         [processor downloadVideoThumbnailWithVideoMessageID:videoMessageEntity.id in:conversation.objectID thumbnailBlobID:thumbnailBlobId origin:BlobOriginPublic maxBytesToDecrypt:self->maxBytesToDecrypt timeoutDownloadThumbnail:self->timeoutDownloadThumbnail completion:^(NSError *error) {
 
             if (error != nil) {
@@ -880,7 +917,7 @@ Process incoming message.
 
 - (void)processIncomingGroupDeliveryReceipt:(GroupDeliveryReceiptMessage*)msg onCompletion:(void(^ _Nonnull)(void))onCompletion onError:(void(^ _Nonnull)(NSError * _Nonnull))onError {
     [entityManager performSave:^{
-        ConversationEntity *conversation = [entityManager.entityFetcher groupConversationEntityFor:msg.groupId creatorID:msg.groupCreator myIdentity:[[MyIdentityStore sharedMyIdentityStore] identity]];
+        ConversationEntity *conversation = [entityManager.entityFetcher groupConversationEntityFor:msg.groupId creatorID:msg.groupCreator myIdentity:myIdentityStore.identity];
 
         for (NSData *receiptMessageId in msg.receiptMessageIds) {
             if (conversation == nil) {
@@ -993,7 +1030,7 @@ Process incoming message.
     [self syncLoadBlobID:msg.blobId encryptionKey:msg.encryptionKey origin:BlobOriginPublic onCompletion:^(NSData *imageData) {
         // Update profile picture of contact
         NSError *updateProfilePictureError;
-        [[ContactStore sharedContactStore] updateProfilePicture:msg.fromIdentity imageData:imageData shouldReflect:YES blobID:msg.blobId encryptionKey:msg.encryptionKey didFailWithError:&updateProfilePictureError];
+        [contactStore updateProfilePicture:msg.fromIdentity imageData:imageData shouldReflect:YES blobID:msg.blobId encryptionKey:msg.encryptionKey didFailWithError:&updateProfilePictureError];
         if (updateProfilePictureError) {
             onError(updateProfilePictureError);
             return;
@@ -1012,13 +1049,13 @@ Process incoming message.
 }
 
 - (void)processIncomingContactDeletePhotoMessage:(ContactDeletePhotoMessage *)msg onCompletion:(void(^ _Nonnull)(void))onCompletion {
-    [[ContactStore sharedContactStore] deleteProfilePicture:msg.fromIdentity shouldReflect:YES];
+    [contactStore deleteProfilePicture:msg.fromIdentity shouldReflect:YES];
     [self changedContactWithIdentity:msg.fromIdentity];
     onCompletion();
 }
 
 - (void)processIncomingContactRequestPhotoMessage:(ContactRequestPhotoMessage *)msg onCompletion:(void(^ _Nonnull)(void))onCompletion {
-    [[ContactStore sharedContactStore] removeProfilePictureFlagForIdentity:msg.fromIdentity];
+    [contactStore removeProfilePictureFlagForIdentity:msg.fromIdentity];
     onCompletion();
 }
 
@@ -1089,7 +1126,7 @@ Process incoming message.
         return NO;
     }
 
-    if ([[UserSettings sharedUserSettings].blacklist containsObject:amsg.fromIdentity]) {
+    if ([userSettings.blacklist containsObject:amsg.fromIdentity]) {
         if ([amsg isKindOfClass:[AbstractGroupMessage class]]) {
             AbstractGroupMessage *groupMessage = (AbstractGroupMessage *)amsg;
             Group *group = [groupManager getGroup:groupMessage.groupId creator:groupMessage.groupCreator];
@@ -1109,7 +1146,7 @@ Process incoming message.
     // Download blob image
     dispatch_queue_t downloadQueue = dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0);
 
-    BlobURL *blobUrl = [[BlobURL alloc] initWithServerConnector:[ServerConnector sharedServerConnector] userSettings:[UserSettings sharedUserSettings] queue:downloadQueue];
+    BlobURL *blobUrl = [[BlobURL alloc] initWithServerConnector:serverConnector userSettings:userSettings queue:downloadQueue];
     BlobDownloader *blobDownloader = [[BlobDownloader alloc] initWithBlobURL:blobUrl queue:downloadQueue];
     [blobDownloader downloadWithBlobID:blobID origin:BlobOriginPublic completion:^(NSData * _Nullable data, NSError * _Nullable error) {
         if (error) {
@@ -1124,7 +1161,7 @@ Process incoming message.
             return;
         }
 
-        if ([[UserSettings sharedUserSettings] enableMultiDevice]) {
+        if ([userSettings enableMultiDevice]) {
             [blobDownloader markDownloadDoneFor:blobID origin:BlobOriginLocal];
         }
 
@@ -1152,7 +1189,7 @@ Process incoming message.
 
 - (void)changedConversationAndGroupEntityWithGroupID:(NSData * _Nonnull)groupID groupCreatorIdentity:(NSString * _Nonnull)groupCreatorIdentity {
     [entityManager performAndWait:^{
-        ConversationEntity *conversation = [entityManager.entityFetcher groupConversationEntityFor:groupID creatorID:groupCreatorIdentity myIdentity:[[MyIdentityStore sharedMyIdentityStore] identity]];
+        ConversationEntity *conversation = [entityManager.entityFetcher groupConversationEntityFor:groupID creatorID:groupCreatorIdentity myIdentity:myIdentityStore.identity];
         if (conversation) {
             [messageProcessorDelegate changedManagedObjectID:conversation.objectID];
 

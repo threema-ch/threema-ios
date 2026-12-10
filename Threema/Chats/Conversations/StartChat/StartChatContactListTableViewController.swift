@@ -16,6 +16,7 @@ final class StartChatContactListTableViewController: ThemedTableViewController {
         provider: provider,
         cellProvider: cellProvider,
         entityManager: businessInjector.entityManager,
+        userSettings: businessInjector.userSettings,
         in: tableView,
     )
     

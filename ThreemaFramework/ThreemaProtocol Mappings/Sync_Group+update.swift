@@ -66,32 +66,28 @@ extension D2dSync_Group {
             break
         }
     }
-
+    
     mutating func update(
-        notificationTriggerType: PushSetting.PushSettingType?,
-        notificationTriggerExpiresAt: Date?,
-        notificationTriggerMentioned: Bool
+        pushSetting: PushSetting
     ) {
-        if let notificationTriggerType {
-            switch notificationTriggerType {
-            case .on:
-                notificationTriggerPolicyOverride.override = .default(Common_Unit())
-            case .offPeriod:
-                if let notificationTriggerExpiresAt {
-                    var triggerPolicy = D2dSync_Group.NotificationTriggerPolicyOverride.Policy()
-                    triggerPolicy.expiresAt = notificationTriggerExpiresAt.millisecondsSince1970.littleEndian
-                    triggerPolicy.policy = notificationTriggerMentioned ? .mentioned : .never
-                    notificationTriggerPolicyOverride.override = .policy(triggerPolicy)
+        var pushSetting = pushSetting
+        switch pushSetting.type {
+        case .on:
+            notificationTriggerPolicyOverride.override = .default(Common_Unit())
+        case .offPeriod:
+            if let expiresAt = pushSetting.periodOffTillDate {
+                let triggerPolicy = D2dSync_Group.NotificationTriggerPolicyOverride.Policy.with {
+                    $0.expiresAt = expiresAt.millisecondsSince1970.littleEndian
+                    $0.policy = pushSetting.mentioned ? .mentioned : .never
                 }
-            case .off:
-                var triggerPolicy = D2dSync_Group.NotificationTriggerPolicyOverride.Policy()
-                triggerPolicy.clearExpiresAt()
-                triggerPolicy.policy = notificationTriggerMentioned ? .mentioned : .never
                 notificationTriggerPolicyOverride.override = .policy(triggerPolicy)
             }
-        }
-        else if hasNotificationTriggerPolicyOverride {
-            clearNotificationTriggerPolicyOverride()
+        case .off:
+            let triggerPolicy = D2dSync_Group.NotificationTriggerPolicyOverride.Policy.with {
+                $0.clearExpiresAt()
+                $0.policy = pushSetting.mentioned ? .mentioned : .never
+            }
+            notificationTriggerPolicyOverride.override = .policy(triggerPolicy)
         }
     }
 }

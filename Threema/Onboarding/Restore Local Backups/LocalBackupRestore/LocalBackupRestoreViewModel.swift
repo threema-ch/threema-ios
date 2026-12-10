@@ -12,6 +12,14 @@ final class LocalBackupRestoreViewModel {
 
     typealias ProgressHandler = @MainActor @Sendable (DataRestoreProgress) -> Void
 
+    struct RestartRequiredError: Error, LocalizedError {
+        let underlyingError: any Error
+
+        var errorDescription: String? {
+            underlyingError.localizedDescription
+        }
+    }
+
     enum State {
         case inProgress
         case complete
@@ -85,11 +93,17 @@ final class LocalBackupRestoreViewModel {
     let contactButtonTitle = #localize("Contact_Support")
     let tryAgainButtonTitle = #localize("try_again")
     let continueButtonTitle = #localize("Continue_To_Chats")
+    let closeAppButtonTitle = #localize("restoring_backup_close_app_button")
     let errorIconName = "exclamationmark.circle"
 
     var state: State
 
     var restoreError: (title: String, content: String)?
+
+    private(set) var isRestartRequired = false
+
+    /// Whether the restore failed because the app was in the background for too long
+    private(set) var isAbortedInBackground = false
 
     @ObservationIgnored
     var onTryAgainButtonTapped: () -> Void = { /* no-op */ }
@@ -99,6 +113,9 @@ final class LocalBackupRestoreViewModel {
 
     @ObservationIgnored
     var onContinueButtonTapped: () -> Void = { /* no-op */ }
+
+    @ObservationIgnored
+    var onCloseAppButtonTapped: () -> Void = { /* no-op */ }
 
     var headerTitle: String {
         switch state {
@@ -122,7 +139,7 @@ final class LocalBackupRestoreViewModel {
             #localize("restoring_backup_complete_message")
 
         case .failed:
-            #localize("restoring_backup_failed_message")
+            failedSubtitle
         }
     }
 
@@ -137,23 +154,41 @@ final class LocalBackupRestoreViewModel {
     // MARK: - Private properties
 
     private let restore: (@escaping ProgressHandler) async throws -> Void
+    private let foregroundGuard: any DataBackupForegroundGuardProtocol
 
     private var restoreHasStarted = false
 
     @ObservationIgnored
     private var restoreTask: Task<Void, Never>?
 
+    private var failedSubtitle: String {
+        switch (isAbortedInBackground, isRestartRequired) {
+        case (true, true):
+            #localize("restoring_backup_failed_background_restart_message")
+        case (true, false):
+            #localize("restoring_backup_failed_background_message")
+        case (false, true):
+            #localize("restoring_backup_failed_restart_message")
+        case (false, false):
+            #localize("restoring_backup_failed_message")
+        }
+    }
+
     // MARK: - Lifecycle
 
     /// - Parameters:
     ///   - state: State the screen starts in.
+    ///   - foregroundGuard: Keeps the app in the foreground while the restore runs. A ``DataBackupForegroundGuard``
+    ///     if `nil`.
     ///   - restore: The restore to run, started once by ``startRestore()``. Reports its progress through the handler
     ///     it is given. Throwing puts the screen into `.failed`.
     init(
         state: State = .inProgress,
+        foregroundGuard: (any DataBackupForegroundGuardProtocol)? = nil,
         restore: @escaping (@escaping ProgressHandler) async throws -> Void = { _ in /* no-op */ }
     ) {
         self.state = state
+        self.foregroundGuard = foregroundGuard ?? DataBackupForegroundGuard(kind: .restore)
         self.restore = restore
     }
 
@@ -166,7 +201,13 @@ final class LocalBackupRestoreViewModel {
 
         restoreHasStarted = true
         restoreTask = Task {
-            await runRestore()
+            let outcome = await foregroundGuard.perform { [weak self] in
+                await self?.runRestore()
+            }
+
+            if outcome == .abortedInBackground {
+                failAsAbortedInBackground()
+            }
         }
     }
 
@@ -184,6 +225,10 @@ final class LocalBackupRestoreViewModel {
 
     func continueButtonTapped() {
         onContinueButtonTapped()
+    }
+
+    func closeAppButtonTapped() {
+        onCloseAppButtonTapped()
     }
 
     /// Runs the restore to completion and reflects its outcome.
@@ -204,10 +249,15 @@ final class LocalBackupRestoreViewModel {
             // Cancelled while the restore was running: whoever cancelled owns the state of the screen.
         }
         catch {
-            state = .failed
-            restoreError = (title: #localize("safe_restore_failed"), content: error.localizedDescription)
-            DDLogError("Restoring a local data backup failed: \(error)")
+            fail(with: error)
         }
+    }
+
+    func fail(with error: any Error) {
+        state = .failed
+        isRestartRequired = error is RestartRequiredError
+        restoreError = (title: #localize("safe_restore_failed"), content: error.localizedDescription)
+        DDLogError("Restoring a local data backup failed (restart required: \(isRestartRequired)): \(error)")
     }
 
     func apply(_ progress: DataRestoreProgress) {
@@ -215,6 +265,15 @@ final class LocalBackupRestoreViewModel {
     }
 
     // MARK: - Private methods
+
+    /// A cancelled restore that stored nothing yet leaves the state of the screen to whoever cancelled it, one that
+    /// stored data already failed as restart required. Either way it is settled here.
+    private func failAsAbortedInBackground() {
+        state = .failed
+        isAbortedInBackground = true
+        restoreError = (title: #localize("safe_restore_failed"), content: failedSubtitle)
+        DDLogNotice("Local data backup restore aborted in the background (restart required: \(isRestartRequired))")
+    }
 
     private func itemState(for step: Step) -> RestoreItem.State {
         let currentStep = currentPhase.step
@@ -252,7 +311,7 @@ extension DataRestoreProgress.Phase {
         switch self {
         case .userData, .contacts:
             .preparing
-        case .distributionLists, .groups, .cspNonces, .polls, .messages:
+        case .distributionLists, .groups, .cspNonces, .d2dNonces, .polls, .messages:
             .chats
         }
     }

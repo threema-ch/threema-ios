@@ -1264,7 +1264,7 @@ static const NSTimeInterval minimumSyncInterval = 30;   /* avoid multiple concur
  @param identity: Identity of contact to change nickname
  @param nickname: Nickname to update
  */
-- (void)updateNickname:(nonnull NSString *)identity nickname:(NSString *)nickname {
+- (void)updateNickname:(nonnull NSString *)identity nickname:(nullable NSString *)nickname {
     MediatorSyncableContacts *mediatorSyncableContacts = [[MediatorSyncableContacts alloc] init];
 
     [entityManager performAndWaitSave:^{
@@ -1298,6 +1298,13 @@ static const NSTimeInterval minimumSyncInterval = 30;   /* avoid multiple concur
     if ([userSettings enableMultiDevice]) {
         [mediatorSyncableContacts syncAsync];
     }
+}
+
+- (void)updateStateToActiveForContactObject:(NSObject *)contactObject entityManagerObject:(NSObject *)entityManagerObject {
+    NSAssert([contactObject isKindOfClass:[ContactEntity class]], @"Object must be type of ContactEntity");
+    NSAssert([entityManagerObject isKindOfClass:[EntityManager class]], @"Object must be type of EntityManager");
+
+    [self updateStateToActiveFor:(ContactEntity *)contactObject entityManager:(EntityManager *)entityManagerObject];
 }
 
 #pragma mark - Profile Picture

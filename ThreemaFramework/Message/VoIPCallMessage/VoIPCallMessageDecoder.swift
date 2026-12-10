@@ -3,11 +3,23 @@ import Foundation
 
 final class VoIPCallMessageDecoder: NSObject {
     @objc class func decodeVoIPCallOffer(from: BoxVoIPCallOfferMessage, receivedAsReflected: Bool, isOutgoing: Bool) -> VoIPCallOfferMessage? {
-        decode(from.jsonData, receivedAsReflected: receivedAsReflected, isOutgoing: isOutgoing)
+        let msg: VoIPCallOfferMessage? = decode(
+            from.jsonData,
+            receivedAsReflected: receivedAsReflected,
+            isOutgoing: isOutgoing
+        )
+        msg?.date = from.date
+        return msg
     }
     
     @objc class func decodeVoIPCallAnswer(from: BoxVoIPCallAnswerMessage, receivedAsReflected: Bool, isOutgoing: Bool) -> VoIPCallAnswerMessage? {
-        decode(from.jsonData, receivedAsReflected: receivedAsReflected, isOutgoing: isOutgoing)
+        let msg: VoIPCallAnswerMessage? = decode(
+            from.jsonData,
+            receivedAsReflected: receivedAsReflected,
+            isOutgoing: isOutgoing
+        )
+        msg?.date = from.date
+        return msg
     }
     
     @objc class func decodeVoIPCallHangup(
@@ -37,7 +49,13 @@ final class VoIPCallMessageDecoder: NSObject {
         isOutgoing: Bool
     )
         -> VoIPCallIceCandidatesMessage? {
-        decode(from.jsonData, receivedAsReflected: receivedAsReflected, isOutgoing: isOutgoing)
+        let msg: VoIPCallIceCandidatesMessage? = decode(
+            from.jsonData,
+            receivedAsReflected: receivedAsReflected,
+            isOutgoing: isOutgoing
+        )
+        msg?.date = from.date
+        return msg
     }
     
     @objc class func decodeVoIPCallRinging(
@@ -58,6 +76,7 @@ final class VoIPCallMessageDecoder: NSObject {
         }
         
         msg.contactIdentity = contactIdentity
+        msg.date = from.date
         return msg
     }
     

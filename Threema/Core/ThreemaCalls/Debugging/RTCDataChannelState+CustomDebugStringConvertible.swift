@@ -1,3 +1,5 @@
+import WebRTC
+
 extension RTCDataChannelState: @retroactive CustomDebugStringConvertible {
     public var debugDescription: String {
         switch self {

@@ -83,7 +83,7 @@ public final class GroupCallViewController: UIViewController {
     override public func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
 
-        UIApplication.shared.isIdleTimerDisabled = true
+        dependencies.idleTimer.keepScreenOn()
 
         updateCollectionViewLayout()
         
@@ -100,8 +100,8 @@ public final class GroupCallViewController: UIViewController {
     
     override public func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        
-        UIApplication.shared.isIdleTimerDisabled = false
+
+        dependencies.idleTimer.allowScreenLock()
 
         NotificationCenter.default.removeObserver(self, name: UIDevice.orientationDidChangeNotification, object: nil)
     }

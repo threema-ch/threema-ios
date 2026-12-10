@@ -11,7 +11,7 @@ final class BlobDownloader: NSObject {
         case invalidDownloadURL
     }
     
-    private let blobURL: BlobURL
+    private let blobURL: any BlobURLProtocol
     private let queue: DispatchQueue
     private var urlSessionManager: URLSessionManager
     
@@ -21,7 +21,7 @@ final class BlobDownloader: NSObject {
     // MARK: - Lifecycle
     
     init(
-        blobURL: BlobURL,
+        blobURL: any BlobURLProtocol,
         queue: DispatchQueue = DispatchQueue.main,
         sessionManager: URLSessionManager = .shared
     ) {

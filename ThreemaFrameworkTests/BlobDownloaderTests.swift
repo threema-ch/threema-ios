@@ -20,8 +20,11 @@ final class BlobDownloaderTests: XCTestCase {
         
         let blobURL = BlobURL(
             serverConnector: ServerConnectorMock(),
+            serverInfoProvider: ServerInfoProviderMock(baseURLString: urlString),
+            blobTokenManager: BlobTokenManagerMock(),
+            legacyAuthTokenManager: AuthTokenManagerMock(),
             userSettings: UserSettingsMock(),
-            serverInfoProvider: ServerInfoProviderMock(baseURLString: urlString)
+            appFlavorService: .mock
         )
         
         let expectation = expectation(description: "Download test data")

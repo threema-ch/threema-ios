@@ -19,7 +19,9 @@ final class URLSenderItemCreatorTests: XCTestCase {
 
     func testCreateSenderFromURL() {
         let imageURLSenderItemCreatorTest = ImageURLSenderItemCreatorTest()
-        for item in imageURLSenderItemCreatorTest.testMatrix {
+        // Sizes are covered by `ImageURLSenderItemCreatorTest`, one size per image suffices to test the dispatching
+        let testMatrix = imageURLSenderItemCreatorTest.testMatrix.filter { $0.2 == .small }
+        for item in testMatrix {
             guard let testImageURL = imageURLSenderItemCreatorTest.testBundle.url(
                 forResource: item.0,
                 withExtension: item.1

@@ -4,6 +4,21 @@ import ThreemaMacros
 
 @objc(GroupEntity)
 public final class GroupEntity: ThreemaManagedObject {
+    public static let name = "Group"
+
+    public enum Field: String {
+        case groupCreator
+        case groupID
+
+        public static func name(for field: Field) -> String {
+            switch field {
+            case .groupID:
+                "groupId"
+            case .groupCreator:
+                field.rawValue
+            }
+        }
+    }
 
     // MARK: Attributes
 
@@ -45,7 +60,7 @@ public final class GroupEntity: ThreemaManagedObject {
         lastPeriodicSync: Date? = nil,
         state: NSNumber
     ) {
-        let entity = NSEntityDescription.entity(forEntityName: "Group", in: context)!
+        let entity = NSEntityDescription.entity(forEntityName: Self.name, in: context)!
         super.init(entity: entity, insertInto: context)
 
         self.groupCreator = groupCreator

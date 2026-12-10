@@ -435,6 +435,10 @@ public actor AudioSessionManager: AudioSessionManagerProtocol {
     /// The system has taken the session.
     func interruptionBegan() {
         guard !isInterrupted else {
+            // The system does not guarantee an end for every begin. A claim acquired since the missed end is
+            // playing again, so it still has to hear that the session was taken.
+            DDLogNotice("[AudioSession] Interruption began while still interrupted, the previous end was missed")
+            emit(.interrupted)
             return
         }
 

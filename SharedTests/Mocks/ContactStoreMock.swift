@@ -11,6 +11,8 @@ final class ContactStoreMock: NSObject, ContactStoreProtocol {
     var markContactAsDeletedCalls = [String]()
     var addContactCalls = [String]()
     var addAsWorkCalls = [String]()
+    var updateNicknameCalls = [String]()
+    var updateStateToActiveCalls = [NSObject]()
 
     /// When set, `addAsWork(identities:contactSyncer:)` adds the identities to its `workIdentities`, like
     /// `ContactStore` does. Otherwise the calls are only recorded.
@@ -208,8 +210,16 @@ final class ContactStoreMock: NSObject, ContactStoreProtocol {
     func markContactAsDeleted(identity: String, entityManagerObject: NSObject) {
         markContactAsDeletedCalls.append(identity)
     }
-    
+
     func resetCustomReadReceipts() {
         // no-op
+    }
+
+    func updateNickname(_ identity: String, nickname: String?) {
+        updateNicknameCalls.append(identity)
+    }
+
+    func updateStateToActive(contactObject: NSObject, entityManagerObject: NSObject) {
+        updateStateToActiveCalls.append(contactObject)
     }
 }

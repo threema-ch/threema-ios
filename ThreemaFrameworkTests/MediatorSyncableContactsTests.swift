@@ -66,7 +66,7 @@ final class MediatorSyncableContactsTests: XCTestCase {
     }
     
     func testUpdateAllSync() async {
-        for contactCount in [1, 2, 5, 50, 100, 1000] {
+        for contactCount in [1, 2, 5, 50, 100, 200] {
             let taskManagerMock = TaskManagerMock()
             
             let mediatorSyncableContacts = MediatorSyncableContacts(

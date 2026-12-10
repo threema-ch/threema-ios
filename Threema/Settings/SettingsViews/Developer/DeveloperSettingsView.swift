@@ -3,7 +3,7 @@ import DataBackup
 import FileUtility
 import Intents
 import Keychain
-import Sentry
+import SentrySwift
 import SwiftUI
 import ThreemaEssentials
 import ThreemaFramework
@@ -31,6 +31,11 @@ struct DeveloperSettingsView: View {
     @State var backups2Enabled = UserSettings.shared().backups2Enabled
     @State var newMediaBrowserEnabled = UserSettings.shared().newMediaBrowserEnabled
     
+    #if DEBUG
+        // App Migration
+        @State private var appMigratedToVersion = UserSettings.shared().appMigratedToVersion
+    #endif
+
     // Group Calls
     @State var groupCallsDebugMessages = UserSettings.shared().groupCallsDebugMessages
     
@@ -160,6 +165,16 @@ struct DeveloperSettingsView: View {
                 }
 
                 NavigationLink {
+                    LoadingView(viewModel: {
+                        let viewModel = LoadingViewModel()
+                        viewModel.setMigrating(completedSteps: 2, totalSteps: 5)
+                        return viewModel
+                    }())
+                } label: {
+                    Text(verbatim: "Migration Progress Screen")
+                }
+
+                NavigationLink {
                     NotificationsAndAlertsView()
                 } label: {
                     Text(verbatim: "Notifications / Alerts")
@@ -176,6 +191,30 @@ struct DeveloperSettingsView: View {
                 Text(verbatim: "UI")
             }
             
+            #if DEBUG
+                Section {
+                    Picker(selection: $appMigratedToVersion) {
+                        ForEach(AppMigrationVersion.allCases.reversed(), id: \.self) { version in
+                            Text(verbatim: "\(version)")
+                                .tag(version.rawValue)
+                        }
+                    } label: {
+                        Text(verbatim: "Migrated To")
+                    }
+                    .onChange(of: appMigratedToVersion) {
+                        UserSettings.shared().appMigratedToVersion = appMigratedToVersion
+                    }
+                }
+                header: {
+                    Text(verbatim: "App Migration")
+                }
+                footer: {
+                    Text(
+                        verbatim: "All migration steps after the selected version run on the next launch."
+                    )
+                }
+            #endif
+
             Section {
                 HStack {
                     Text(verbatim: "Is Leader (Reopen view to update)")
@@ -344,13 +383,13 @@ struct DeveloperSettingsView: View {
             
             Section {
                 Button {
-                    Sentry.SentrySDK.capture(message: "Test event from developer settings")
+                    SentrySwift.SentrySDK.capture(message: "Test event from developer settings")
                 } label: {
                     Text(verbatim: "Capture test Sentry event")
                 }
 
                 Button {
-                    Sentry.SentrySDK.crash()
+                    SentrySwift.SentrySDK.crash()
                 } label: {
                     Text(verbatim: "Crash the app")
                 }

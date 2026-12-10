@@ -13,13 +13,13 @@ protocol BlobUploaderProtocol {
 
 final class BlobUploader: NSObject, BlobUploaderProtocol {
     
-    enum BlobUploaderError: Error {
+    enum BlobUploaderError: Error, Equatable {
         case uploadFailed(message: String)
         case invalidUploadURL
         case idGenerationFailed
     }
     
-    private let blobURL: BlobURL
+    private let blobURL: any BlobURLProtocol
     private let queue: DispatchQueue
     private var urlSessionManager: URLSessionManager
     
@@ -29,7 +29,7 @@ final class BlobUploader: NSObject, BlobUploaderProtocol {
     // MARK: - Lifecycle
     
     init(
-        blobURL: BlobURL,
+        blobURL: any BlobURLProtocol,
         queue: DispatchQueue = DispatchQueue.main,
         sessionManager: URLSessionManager = .shared
     ) {
@@ -77,6 +77,7 @@ final class BlobUploader: NSObject, BlobUploaderProtocol {
                         
                             // Upload was completed
                             if let error {
+                                self.blobURL.resetCaches()
                                 continuation.resume(throwing: error)
                             }
                             else if let data {
@@ -91,6 +92,7 @@ final class BlobUploader: NSObject, BlobUploaderProtocol {
                                 continuation.resume(returning: id)
                             }
                             else {
+                                self.blobURL.resetCaches()
                                 continuation.resume(
                                     throwing: BlobUploaderError
                                         .uploadFailed(message: "[BlobUploader] Upload unsuccessful.")
@@ -137,14 +139,20 @@ final class BlobUploader: NSObject, BlobUploaderProtocol {
 
                     self.upload(for: uploadURL, and: data, authorization: authorization) { data, error in
                         if let error {
+                            self.blobURL.resetCaches()
                             seal.reject(error)
                             return
                         }
 
-                        guard let data,
-                              let idHex = String(bytes: data, encoding: .ascii),
-                              let id = BytesUtility.toBytes(hexString: idHex) else {
+                        guard let data else {
+                            self.blobURL.resetCaches()
                             seal.reject(BlobUploaderError.uploadFailed(message: "[BlobUploader] Upload unsuccessful."))
+                            return
+                        }
+                        
+                        guard let idHex = String(bytes: data, encoding: .ascii),
+                              let id = BytesUtility.toBytes(hexString: idHex) else {
+                            seal.reject(BlobUploaderError.idGenerationFailed)
                             return
                         }
 
@@ -180,10 +188,9 @@ final class BlobUploader: NSObject, BlobUploaderProtocol {
                     if response is HTTPURLResponse {
                         if let response = response as? HTTPURLResponse,
                            !(200...299).contains(response.statusCode) {
-                            uploadError = BlobUploaderError
-                                .uploadFailed(
-                                    message: "[BlobUploader] Upload failed with response code: \(response.statusCode)."
-                                )
+                            uploadError = BlobUploaderError.uploadFailed(
+                                message: "[BlobUploader] Upload failed with response code: \(response.statusCode)."
+                            )
                         }
                     }
                     else {

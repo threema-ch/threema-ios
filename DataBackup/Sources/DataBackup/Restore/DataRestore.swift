@@ -34,7 +34,10 @@ public final class DataRestore: DataRestoreProtocol {
     }
 
     /// Sync call for keeping in the same caller' thread.
-    public func performOnCurrentThread() throws {
+    ///
+    /// - Parameter isCancelled: Asked before every poll. Once it returns `true`, the restore stops with a
+    ///   `CancellationError` and keeps what it applied so far.
+    public func performOnCurrentThread(isCancelled: () -> Bool = { Task.isCancelled }) throws {
         let fileHandle = try openFileHandle(url: backupURL)
 
         defer {
@@ -44,6 +47,11 @@ public final class DataRestore: DataRestoreProtocol {
         var done = false
 
         while !done {
+            // Polling and reading never suspend, so this loop is not cancelled implicitly.
+            guard !isCancelled() else {
+                throw CancellationError()
+            }
+
             switch try restoreTask.poll() {
             case let .instruction(instruction):
                 try handleInstruction(instruction, fileHandle: fileHandle)
@@ -136,7 +144,10 @@ public final class DataRestore: DataRestoreProtocol {
             DDLogInfo("Restoring distribution lists...")
 
         case .cspNonces:
-            DDLogInfo("Restoring nonces...")
+            DDLogInfo("Restoring CSP nonces...")
+
+        case .d2dNonces:
+            DDLogInfo("Restoring D2D nonces...")
 
         case .polls:
             DDLogInfo("Restoring polls...")

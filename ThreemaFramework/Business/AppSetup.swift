@@ -87,14 +87,14 @@ public final class AppSetup: NSObject {
     }
 
     // MARK: - Preexisting database file
-    
+
     /// This file is created during a call to `registerIfADatabaseFileExists()` and only deleted if `state` is set to
     /// `.complete`
     private static let noPreexistingDatabaseFile: URL? = FileUtility.shared
         .appDataDirectory(appGroupID: AppGroup.groupID())?.appendingPathComponent(
             "APP_SETUP_NOT_COMPLETED" // Named like this for backwards compatibility
         )
-    
+
     /// Create a marker if no database file exist when this is called. The marker can only be removed by completing the
     /// setup with setting`state` to `.complete`
     public static func registerIfADatabaseFileExists() {

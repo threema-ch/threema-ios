@@ -175,65 +175,51 @@ extension EntityFetcher {
     }
     
     // MARK: - Conversations
-    
-    @available(*, deprecated, message: "Deprecated. Do not use anymore.")
+
+    /// Conversations shown in the conversation list, or in the archived list if `archived` is `true`
+    public func conversationListPredicate(
+        archived: Bool,
+        hidePrivateChats: Bool
+    ) -> NSPredicate {
+        let archiveState: NSPredicate = archived ? .conversationIsArchived : .not(.conversationIsArchived)
+        let hidesDistributionLists = !ThreemaEnvironment.distributionListsActive
+
+        return .and(
+            archiveState,
+            .conversationHasLastUpdate,
+            .conversationContactIsVisible,
+            .not(.conversationIsDistributionList, if: hidesDistributionLists),
+            .not(.conversationIsPrivate, if: hidePrivateChats)
+        )
+    }
+
+    public func conversationListResultController(
+        archived: Bool,
+        hidePrivateChats: Bool
+    ) -> NSFetchedResultsController<NSFetchRequestResult> {
+        let fetchRequest = NSFetchRequest<NSFetchRequestResult>(entityName: "Conversation")
+        fetchRequest.relationshipKeyPathsForPrefetching = ["members"]
+        fetchRequest.fetchBatchSize = 20
+        fetchRequest.predicate = conversationListPredicate(archived: archived, hidePrivateChats: hidePrivateChats)
+        let visibilityDescriptor = NSSortDescriptor(key: "visibility", ascending: false)
+        let lastUpdateDescriptor = NSSortDescriptor(key: "lastUpdate", ascending: false)
+        let lastMessageDescriptor = NSSortDescriptor(key: "lastMessage.date", ascending: false)
+        fetchRequest.sortDescriptors = [visibilityDescriptor, lastUpdateDescriptor, lastMessageDescriptor]
+
+        return NSFetchedResultsController(
+            fetchRequest: fetchRequest,
+            managedObjectContext: managedObjectContext,
+            sectionNameKeyPath: nil,
+            cacheName: nil
+        )
+    }
+
+    /// Only used by `RecentTableDataSource` (Objective-C)
+    @available(*, deprecated, message: "Use conversationListResultController(archived:hidePrivateChats:)")
     @objc public func fetchedResultsControllerForConversationEntities(
         hidePrivateChats: Bool
     ) -> NSFetchedResultsController<NSFetchRequestResult> {
-        let hideDistributionLists = !ThreemaEnvironment.distributionListsActive
-        let fetchRequest = NSFetchRequest<NSFetchRequestResult>(entityName: "Conversation")
-        fetchRequest.relationshipKeyPathsForPrefetching = ["members"]
-        fetchRequest.fetchBatchSize = 20
-        fetchRequest.predicate = .and(
-            .not(.conversationIsArchived),
-            .conversationHasLastUpdate,
-            hideDistributionLists ? .not(.conversationIsDistributionList) : nil,
-            hidePrivateChats ? .not(.conversationIsPrivate) : nil,
-            .conversationContactIsVisible
-        )
-        let visibilityDescriptor = NSSortDescriptor(key: "visibility", ascending: false)
-        let lastUpdateDescriptor = NSSortDescriptor(key: "lastUpdate", ascending: false)
-        let lastMessageDescriptor = NSSortDescriptor(key: "lastMessage.date", ascending: false)
-        fetchRequest.sortDescriptors = [visibilityDescriptor, lastUpdateDescriptor, lastMessageDescriptor]
-        
-        let fetchedResultController = NSFetchedResultsController(
-            fetchRequest: fetchRequest,
-            managedObjectContext: managedObjectContext,
-            sectionNameKeyPath: nil,
-            cacheName: nil
-        )
-        
-        return fetchedResultController
-    }
-    
-    @available(*, deprecated, message: "Deprecated. Do not use anymore.")
-    @objc public func fetchedResultsControllerForArchivedConversationEntities(
-        hidePrivateChats: Bool
-    ) -> NSFetchedResultsController<NSFetchRequestResult> {
-        let hideDistributionLists = !ThreemaEnvironment.distributionListsActive
-        let fetchRequest = NSFetchRequest<NSFetchRequestResult>(entityName: "Conversation")
-        fetchRequest.relationshipKeyPathsForPrefetching = ["members"]
-        fetchRequest.fetchBatchSize = 20
-        fetchRequest.predicate = .and(
-            .conversationIsArchived,
-            .conversationHasLastUpdate,
-            hideDistributionLists ? .not(.conversationIsDistributionList) : nil,
-            hidePrivateChats ? .not(.conversationIsPrivate) : nil,
-            .conversationContactIsVisible
-        )
-        let visibilityDescriptor = NSSortDescriptor(key: "visibility", ascending: false)
-        let lastUpdateDescriptor = NSSortDescriptor(key: "lastUpdate", ascending: false)
-        let lastMessageDescriptor = NSSortDescriptor(key: "lastMessage.date", ascending: false)
-        fetchRequest.sortDescriptors = [visibilityDescriptor, lastUpdateDescriptor, lastMessageDescriptor]
-        
-        let fetchedResultController = NSFetchedResultsController(
-            fetchRequest: fetchRequest,
-            managedObjectContext: managedObjectContext,
-            sectionNameKeyPath: nil,
-            cacheName: nil
-        )
-        
-        return fetchedResultController
+        conversationListResultController(archived: false, hidePrivateChats: hidePrivateChats)
     }
     
     @available(*, deprecated, message: "Deprecated. Do not use anymore.")
@@ -261,7 +247,8 @@ extension EntityFetcher {
     
     /// Creates a fetch results controller for the media grid in gallery
     ///
-    /// If `mediaMessagesRequireInMemoryFiltering` is set, filter the results with `filterMediaMessages(_:cache:)`.
+    /// If `mediaBrowserMessagesRequireInMemoryFiltering` is set, filter the results with
+    /// `filterMediaMessages(_:cache:)`.
     ///
     /// - Parameter conversationID: `NSManagedObjectID` of the conversation
     /// - Returns: NSFetchedResultsController for `BaseMessages` that can be displayed in media grid, Image, Videos
@@ -274,7 +261,7 @@ extension EntityFetcher {
         let videoMessageEntity = NSEntityDescription.entity(forEntityName: "VideoMessage", in: managedObjectContext)!
 
         // Encrypted values can only be checked for `nil` in the store, the rest is done by `filterMediaMessages`
-        let encrypted = mediaMessagesRequireInMemoryFiltering
+        let encrypted = mediaBrowserMessagesRequireInMemoryFiltering
         let deletedAtFieldName = BaseMessageEntity.Field.name(for: .deletedAt, encrypted: encrypted)
         let typeFieldName = FileMessageEntity.Field.name(for: .type, encrypted: encrypted)
         let mimeTypeFieldName = FileMessageEntity.Field.name(for: .mimeType, encrypted: encrypted)
@@ -313,7 +300,7 @@ extension EntityFetcher {
     }
 
     /// With remote secret the type and mime type of file messages are encrypted and cannot be compared in the store
-    public var mediaMessagesRequireInMemoryFiltering: Bool {
+    public var mediaBrowserMessagesRequireInMemoryFiltering: Bool {
         managedObjectContext.usesAdditionallyEncryptedModel
     }
 
@@ -352,7 +339,70 @@ extension EntityFetcher {
         _ objectIDs: [NSManagedObjectID],
         cache: inout [NSManagedObjectID: Bool]
     ) -> [NSManagedObjectID] {
-        guard mediaMessagesRequireInMemoryFiltering else {
+        filterInMemory(objectIDs, cache: &cache, isShown: \.isMediaBrowserMedia)
+    }
+
+    /// Creates a fetch results controller for the files list in the media browser
+    ///
+    /// If `mediaBrowserMessagesRequireInMemoryFiltering` is set, filter the results with
+    /// `filterFileMessages(_:cache:)`.
+    ///
+    /// - Parameter conversationID: `NSManagedObjectID` of the conversation
+    /// - Returns: NSFetchedResultsController for `FileMessageEntity`s sent as file (type 0), without audio files
+    public func fileMessagesFetchResultsController(for conversationID: NSManagedObjectID) -> NSFetchedResultsController<
+        BaseMessageEntity
+    > {
+        let fileMessageEntity = NSEntityDescription.entity(forEntityName: "FileMessage", in: managedObjectContext)!
+
+        // Encrypted values can only be checked for `nil` in the store, the rest is done by `filterFileMessages`
+        let encrypted = mediaBrowserMessagesRequireInMemoryFiltering
+        let deletedAtFieldName = BaseMessageEntity.Field.name(for: .deletedAt, encrypted: encrypted)
+        let typeFieldName = FileMessageEntity.Field.name(for: .type, encrypted: encrypted)
+        let mimeTypeFieldName = FileMessageEntity.Field.name(for: .mimeType, encrypted: encrypted)
+
+        let fetchRequest = NSFetchRequest<BaseMessageEntity>(entityName: "Message")
+
+        fetchRequest.predicate = .and(
+            NSPredicate(format: "conversation == %@", conversationID),
+            NSPredicate(format: "self.entity = %@", fileMessageEntity),
+            encrypted
+                ? NSPredicate(format: "%K != nil", typeFieldName)
+                : NSPredicate(format: "%K == 0", typeFieldName),
+            NSPredicate(format: "%K == nil", deletedAtFieldName),
+            encrypted
+                ? NSPredicate(format: "%K != nil", mimeTypeFieldName)
+                : NSPredicate(format: "NOT (%K BEGINSWITH 'audio/')", mimeTypeFieldName)
+        )
+        fetchRequest.sortDescriptors = [NSSortDescriptor(key: "date", ascending: true)]
+        fetchRequest.fetchBatchSize = 100
+
+        return NSFetchedResultsController<BaseMessageEntity>(
+            fetchRequest: fetchRequest,
+            managedObjectContext: managedObjectContext,
+            sectionNameKeyPath: nil,
+            cacheName: nil
+        )
+    }
+
+    /// Removes the results of `fileMessagesFetchResultsController(for:)` the store could not filter
+    ///
+    /// - Parameters:
+    ///   - objectIDs: Results of the fetch request
+    ///   - cache: Results of earlier calls, so every message is only loaded once
+    /// - Returns: `objectIDs` without the messages not shown in the files list of the media browser
+    public func filterFileMessages(
+        _ objectIDs: [NSManagedObjectID],
+        cache: inout [NSManagedObjectID: Bool]
+    ) -> [NSManagedObjectID] {
+        filterInMemory(objectIDs, cache: &cache, isShown: \.isMediaBrowserFile)
+    }
+
+    private func filterInMemory(
+        _ objectIDs: [NSManagedObjectID],
+        cache: inout [NSManagedObjectID: Bool],
+        isShown: (FileMessageEntity) -> Bool
+    ) -> [NSManagedObjectID] {
+        guard mediaBrowserMessagesRequireInMemoryFiltering else {
             return objectIDs
         }
 
@@ -365,7 +415,7 @@ extension EntityFetcher {
                 }
 
                 let fileMessage = try? managedObjectContext.existingObject(with: objectID) as? FileMessageEntity
-                cache[objectID] = fileMessage?.isMediaBrowserMedia ?? false
+                cache[objectID] = fileMessage.map(isShown) ?? false
             }
         }
 
@@ -390,5 +440,13 @@ extension FileMessageEntity {
             return false
         }
         return type != 0 && !mimeType.hasPrefix("audio/")
+    }
+
+    /// Encrypted part of the store filter of `EntityFetcher.fileMessagesFetchResultsController(for:)`, keep in sync
+    fileprivate var isMediaBrowserFile: Bool {
+        guard let type = type?.intValue, let mimeType else {
+            return false
+        }
+        return type == 0 && !mimeType.hasPrefix("audio/")
     }
 }

@@ -414,15 +414,141 @@ struct ConversationProviderGetManyMessagesTests {
         }
     }
 
+    @Test func `getManyMessages batches one to one messages in display order`() async throws {
+        let (conversationProvider, _, testDatabase) = makeSUT(batchSize: 2)
+
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        let lowerID = Data([0x01, 0, 0, 0, 0, 0, 0, 0])
+        let higherID = Data([0x02, 0, 0, 0, 0, 0, 0, 0])
+
+        // Inserted in reverse of the expected order
+        let expectedMessages = testDatabase.preparer.save {
+            let conversationA = testDatabase.preparer.createConversation(
+                contactEntity: testDatabase.preparer.createContact(identity: "ECHOECHO")
+            )
+            let conversationB = testDatabase.preparer.createConversation(
+                contactEntity: testDatabase.preparer.createContact(identity: "TESTTEST")
+            )
+
+            let sixth = testDatabase.preparer.createTextMessage(
+                conversation: conversationA,
+                date: date.addingTimeInterval(4),
+                isOwn: true,
+                sender: nil,
+                remoteSentDate: date.addingTimeInterval(4)
+            )
+            let fifth = testDatabase.preparer.createTextMessage(
+                conversation: conversationB,
+                date: date.addingTimeInterval(3),
+                id: higherID,
+                isOwn: true,
+                sender: nil,
+                remoteSentDate: date.addingTimeInterval(3)
+            )
+            let fourth = testDatabase.preparer.createTextMessage(
+                conversation: conversationB,
+                date: date.addingTimeInterval(3),
+                id: lowerID,
+                isOwn: true,
+                sender: nil,
+                remoteSentDate: date.addingTimeInterval(3)
+            )
+            let third = testDatabase.preparer.createTextMessage(
+                conversation: conversationA,
+                date: date.addingTimeInterval(2),
+                isOwn: true,
+                sender: nil,
+                remoteSentDate: date.addingTimeInterval(1)
+            )
+            let second = testDatabase.preparer.createTextMessage(
+                conversation: conversationA,
+                date: date.addingTimeInterval(2),
+                isOwn: true,
+                sender: nil,
+                remoteSentDate: date
+            )
+            let first = testDatabase.preparer.createTextMessage(
+                conversation: conversationB,
+                date: date,
+                isOwn: true,
+                sender: nil,
+                remoteSentDate: date
+            )
+
+            return [first, second, third, fourth, fifth, sixth]
+        }
+
+        // Act
+
+        var messageIDs = [UInt64]()
+        var batchIndex: UInt64 = 0
+        while true {
+            let batch = try conversationProvider.getManyMessages(conversationType: .contact, batchIndex: batchIndex)
+            guard !batch.isEmpty else {
+                break
+            }
+            #expect(batch.count <= 2)
+            // swiftformat:disable:next acronyms
+            messageIDs.append(contentsOf: batch.map(\.messageId))
+            batchIndex += 1
+        }
+
+        let expectedMessageIDs: [UInt64] = try expectedMessages.map { try $0.id.littleEndian() }
+        #expect(messageIDs == expectedMessageIDs)
+    }
+
+    @Test func `getManyMessages skips distribution list messages`() async throws {
+        let (conversationProvider, _, testDatabase) = makeSUT()
+
+        let distributedMessages = testDatabase.preparer.save {
+            let distributionListConversation = testDatabase.preparer.createConversation()
+            testDatabase.preparer.createDistributionListEntity(id: 1, conversation: distributionListConversation)
+            let distributionListMessage = testDatabase.preparer.createTextMessage(
+                conversation: distributionListConversation,
+                isOwn: true,
+                sender: nil,
+                remoteSentDate: nil
+            )
+
+            return ["ECHOECHO", "TESTTEST"].map { identity -> TextMessageEntity in
+                let conversation = testDatabase.preparer.createConversation(
+                    contactEntity: testDatabase.preparer.createContact(identity: identity)
+                )
+                let message = testDatabase.preparer.createTextMessage(
+                    conversation: conversation,
+                    isOwn: true,
+                    sender: nil,
+                    remoteSentDate: Date()
+                )
+                message.distributionListMessage = distributionListMessage
+                return message
+            }
+        }
+
+        // Act
+
+        let oneToOneMessages = try conversationProvider.getManyMessages(conversationType: .contact, batchIndex: 0)
+        let groupMessages = try conversationProvider.getManyMessages(conversationType: .group, batchIndex: 0)
+
+        // swiftformat:disable:next acronyms
+        let messageIDs = Set(oneToOneMessages.map(\.messageId))
+        let expectedMessageIDs: [UInt64] = try distributedMessages.map { try $0.id.littleEndian() }
+        #expect(messageIDs == Set(expectedMessageIDs))
+        #expect(groupMessages.isEmpty)
+    }
+
     // MARK: Private functions
 
-    private func makeSUT() -> (ThreemaFramework.ConversationProvider, MyIdentityStoreMock, TestDatabase) {
+    private func makeSUT(
+        batchSize: Int = 2 << 10
+    ) -> (ThreemaFramework.ConversationProvider, MyIdentityStoreMock, TestDatabase) {
         let testDatabase = TestDatabase()
         let myIdentityStoreMock = MyIdentityStoreMock()
 
         let conversationProvider = ConversationProvider(
             userIdentity: ThreemaIdentity(myIdentityStoreMock.identity),
-            entityManager: testDatabase.entityManager
+            entityManager: testDatabase.entityManager,
+            batchSize: batchSize
         )
 
         return (conversationProvider, myIdentityStoreMock, testDatabase)

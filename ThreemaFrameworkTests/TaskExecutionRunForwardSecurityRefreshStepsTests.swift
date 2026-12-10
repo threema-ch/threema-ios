@@ -35,20 +35,20 @@ final class TaskExecutionRunForwardSecurityRefreshStepsTests: XCTestCase {
         
         // Identity with a non-committed session
         let nonCommittedSessionIdentity = ThreemaIdentity("BBBBBBBB")
-        let nonCommittedSessionContact = createFSEnabledContact(for: nonCommittedSessionIdentity)
+        let nonCommittedSessionPublicKey = createFSEnabledContact(for: nonCommittedSessionIdentity)
         let notCommittedSession = DHSession(
-            peerIdentity: nonCommittedSessionContact.identity,
-            peerPublicKey: nonCommittedSessionContact.publicKey,
+            peerIdentity: nonCommittedSessionIdentity.rawValue,
+            peerPublicKey: nonCommittedSessionPublicKey,
             identityStore: businessInjectorMock.myIdentityStore
         )
         try sessionStore.storeDHSession(session: notCommittedSession)
         
         // Identity with a committed session
         let committedSessionIdentity = ThreemaIdentity("CCCCCCCC")
-        let committedSessionContact = createFSEnabledContact(for: committedSessionIdentity)
+        let committedSessionPublicKey = createFSEnabledContact(for: committedSessionIdentity)
         let committedSession = DHSession(
-            peerIdentity: committedSessionContact.identity,
-            peerPublicKey: committedSessionContact.publicKey,
+            peerIdentity: committedSessionIdentity.rawValue,
+            peerPublicKey: committedSessionPublicKey,
             identityStore: businessInjectorMock.myIdentityStore
         )
         committedSession.newSessionCommitted = true
@@ -65,17 +65,19 @@ final class TaskExecutionRunForwardSecurityRefreshStepsTests: XCTestCase {
         
         // Identity with contact, but not involved in refresh steps run
         let notInvolvedIdentity = ThreemaIdentity("EEEEEEEE")
-        let notInvolvedContact = createFSEnabledContact(for: notInvolvedIdentity)
+        let notInvolvedPublicKey = createFSEnabledContact(for: notInvolvedIdentity)
         let notInvolvedSession = DHSession(
-            peerIdentity: notInvolvedContact.identity,
-            peerPublicKey: notInvolvedContact.publicKey,
+            peerIdentity: notInvolvedIdentity.rawValue,
+            peerPublicKey: notInvolvedPublicKey,
             identityStore: businessInjectorMock.myIdentityStore
         )
         notInvolvedSession.newSessionCommitted = true
         try sessionStore.storeDHSession(session: notInvolvedSession)
         
         // We should have 5 stored contacts
-        XCTAssertEqual(5, backgroundEntityManager.entityFetcher.contactEntities()!.count)
+        backgroundEntityManager.performAndWait {
+            XCTAssertEqual(5, self.backgroundEntityManager.entityFetcher.contactEntities()!.count)
+        }
         
         // There should now be 3 sessions
         XCTAssertEqual(3, sessionStore.dhSessionList.count)
@@ -113,14 +115,15 @@ final class TaskExecutionRunForwardSecurityRefreshStepsTests: XCTestCase {
         XCTAssertEqual(expectedContactIdentities.count - 1, serverConnectorMock.sendMessageCalls.count)
     }
 
-    private func createFSEnabledContact(for identity: ThreemaIdentity) -> ContactEntity {
+    /// - Returns: Public key of the created contact
+    private func createFSEnabledContact(for identity: ThreemaIdentity) -> Data {
         databasePreparer.save {
             let contact = databasePreparer.createContact(
                 publicKey: BytesUtility.generatePublicKey(),
                 identity: identity.rawValue
             )
             contact.setFeatureMask(to: 255)
-            return contact
+            return contact.publicKey
         }
     }
 }

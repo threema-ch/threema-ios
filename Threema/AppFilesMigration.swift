@@ -17,18 +17,21 @@ import OSLog
 /// 1. Add a new `AppMigrationVersion`. See its documentation for details
 /// 2. Add a new migrate function (`migrateFilesToX_Y`)
 ///     - Document the function and describe what is migrated
-/// 3. Call the migration in `run()`
-/// 4. Add the migration check and upgrade to `AppMigration.run()` (Note: this is in `AppMigration`!)
+/// 3. Call the migration in `run()` and update `isPending(migratedTo:)`
+/// 4. Add the version without a function to `AppMigration.steps` (Note: this is in `AppMigration`!)
 ///    ```Swift
-///    if migratedTo < .vX_Y {
-///        migratedTo = .vX_Y
-///    }
+///    (.vX_Y, nil),
 ///    ```
 /// 5. Extend the `AppMigrationTests` with the new migration
 struct AppFilesMigration {
     private let osPOILog = OSLog(subsystem: "ch.threema.iapp.appFilesMigration", category: .pointsOfInterest)
 
     let migratedTo: AppMigrationVersion
+
+    /// Whether `run()` has anything to migrate when starting from `migratedTo`
+    static func isPending(migratedTo: AppMigrationVersion) -> Bool {
+        migratedTo < .v6_3
+    }
 
     func run() throws {
         if migratedTo < .v6_2_1 {

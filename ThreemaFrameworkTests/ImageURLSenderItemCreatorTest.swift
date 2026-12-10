@@ -57,86 +57,11 @@ final class ImageURLSenderItemCreatorTest: XCTestCase {
         (pngScreenshot, "png", .large, ImageSenderItemSize.large.resolution, UTType.jpeg.identifier, 1),
         (pngScreenshot, "png", .medium, ImageSenderItemSize.medium.resolution, UTType.jpeg.identifier, 1),
         (pngScreenshot, "png", .small, ImageSenderItemSize.small.resolution, UTType.jpeg.identifier, 1),
-        (pngRegular, "png", .original, ImageSenderItemSize.original.resolution, UTType.jpeg.identifier, 1),
-        (pngRegular, "png", .extraLarge, ImageSenderItemSize.extraLarge.resolution, UTType.jpeg.identifier, 1),
-        (pngRegular, "png", .large, ImageSenderItemSize.large.resolution, UTType.jpeg.identifier, 1),
-        (pngRegular, "png", .medium, ImageSenderItemSize.medium.resolution, UTType.jpeg.identifier, 1),
-        (pngRegular, "png", .small, ImageSenderItemSize.small.resolution, UTType.jpeg.identifier, 1),
-        (pngRegular, "png", .original, ImageSenderItemSize.original.resolution, UTType.jpeg.identifier, 1),
-        (pngRegular, "png", .extraLarge, ImageSenderItemSize.extraLarge.resolution, UTType.jpeg.identifier, 1),
-        (pngRegular, "png", .large, ImageSenderItemSize.large.resolution, UTType.jpeg.identifier, 1),
-        (pngRegular, "png", .medium, ImageSenderItemSize.medium.resolution, UTType.jpeg.identifier, 1),
-        (pngRegular, "png", .small, ImageSenderItemSize.small.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "srf", .original, ImageSenderItemSize.original.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "srf", .extraLarge, ImageSenderItemSize.extraLarge.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "srf", .large, ImageSenderItemSize.large.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "srf", .medium, ImageSenderItemSize.medium.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "srf", .small, ImageSenderItemSize.small.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "sr2", .original, ImageSenderItemSize.original.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "sr2", .extraLarge, ImageSenderItemSize.extraLarge.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "sr2", .large, ImageSenderItemSize.large.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "sr2", .medium, ImageSenderItemSize.medium.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "sr2", .small, ImageSenderItemSize.small.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "raf", .original, ImageSenderItemSize.original.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "raf", .extraLarge, ImageSenderItemSize.extraLarge.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "raf", .large, ImageSenderItemSize.large.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "raf", .medium, ImageSenderItemSize.medium.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "raf", .small, ImageSenderItemSize.small.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "pef", .original, ImageSenderItemSize.original.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "pef", .extraLarge, ImageSenderItemSize.extraLarge.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "pef", .large, ImageSenderItemSize.large.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "pef", .medium, ImageSenderItemSize.medium.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "pef", .small, ImageSenderItemSize.small.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "orf", .original, ImageSenderItemSize.original.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "orf", .extraLarge, ImageSenderItemSize.extraLarge.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "orf", .large, ImageSenderItemSize.large.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "orf", .medium, ImageSenderItemSize.medium.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "orf", .small, ImageSenderItemSize.small.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "nef", .original, ImageSenderItemSize.original.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "nef", .extraLarge, ImageSenderItemSize.extraLarge.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "nef", .large, ImageSenderItemSize.large.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "nef", .medium, ImageSenderItemSize.medium.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "nef", .small, ImageSenderItemSize.small.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "mrw", .original, ImageSenderItemSize.original.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "mrw", .extraLarge, ImageSenderItemSize.extraLarge.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "mrw", .large, ImageSenderItemSize.large.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "mrw", .medium, ImageSenderItemSize.medium.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "mrw", .small, ImageSenderItemSize.small.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "erf", .original, ImageSenderItemSize.original.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "erf", .extraLarge, ImageSenderItemSize.extraLarge.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "erf", .large, ImageSenderItemSize.large.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "erf", .medium, ImageSenderItemSize.medium.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "erf", .small, ImageSenderItemSize.small.resolution, UTType.jpeg.identifier, 1),
         (rawFilename, "dng", .original, ImageSenderItemSize.original.resolution, UTType.jpeg.identifier, 1),
         (rawFilename, "dng", .extraLarge, ImageSenderItemSize.extraLarge.resolution, UTType.jpeg.identifier, 1),
         (rawFilename, "dng", .large, ImageSenderItemSize.large.resolution, UTType.jpeg.identifier, 1),
         (rawFilename, "dng", .medium, ImageSenderItemSize.medium.resolution, UTType.jpeg.identifier, 1),
         (rawFilename, "dng", .small, ImageSenderItemSize.small.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "dcr", .original, ImageSenderItemSize.original.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "dcr", .extraLarge, ImageSenderItemSize.extraLarge.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "dcr", .large, ImageSenderItemSize.large.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "dcr", .medium, ImageSenderItemSize.medium.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "dcr", .small, ImageSenderItemSize.small.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "crw", .original, ImageSenderItemSize.original.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "crw", .extraLarge, ImageSenderItemSize.extraLarge.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "crw", .large, ImageSenderItemSize.large.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "crw", .medium, ImageSenderItemSize.medium.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "crw", .small, ImageSenderItemSize.small.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "cr2", .original, ImageSenderItemSize.original.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "cr2", .extraLarge, ImageSenderItemSize.extraLarge.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "cr2", .large, ImageSenderItemSize.large.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "cr2", .medium, ImageSenderItemSize.medium.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "cr2", .small, ImageSenderItemSize.small.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "arw", .original, ImageSenderItemSize.original.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "arw", .extraLarge, ImageSenderItemSize.extraLarge.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "arw", .large, ImageSenderItemSize.large.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "arw", .medium, ImageSenderItemSize.medium.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "arw", .small, ImageSenderItemSize.small.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "raw", .original, ImageSenderItemSize.original.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "raw", .extraLarge, ImageSenderItemSize.extraLarge.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "raw", .large, ImageSenderItemSize.large.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "raw", .medium, ImageSenderItemSize.medium.resolution, UTType.jpeg.identifier, 1),
-        (rawFilename, "raw", .small, ImageSenderItemSize.small.resolution, UTType.jpeg.identifier, 1),
     ]
     
     func testImageSize() throws {
@@ -354,6 +279,23 @@ final class ImageURLSenderItemCreatorTest: XCTestCase {
         }
     }
     
+    /// `testMatrix` covers a single raw extension: every UTI that is not allowed takes the same JPEG conversion path,
+    /// so this only verifies that all raw extensions end up on that path
+    func testRawImageExtensionsAreNotAllowedUTIs() throws {
+        let rawExtensions = [
+            "srf", "sr2", "raf", "pef", "orf", "nef", "mrw", "erf", "dng", "dcr", "crw", "cr2", "arw", "raw",
+        ]
+        let creator = ImageURLSenderItemCreator()
+
+        for rawExtension in rawExtensions {
+            let testImageURL = try XCTUnwrap(
+                testBundle.url(forResource: ImageURLSenderItemCreatorTest.rawFilename, withExtension: rawExtension)
+            )
+            let uti = try XCTUnwrap(UTIConverter.uti(forFileURL: testImageURL))
+            XCTAssertFalse(creator.isAllowedUTI(uti: uti), "\(rawExtension) with UTI \(uti) must be converted to JPEG")
+        }
+    }
+
     func testHasAlpha() {
         let creator = ImageURLSenderItemCreator()
         let testHasAlphaMatrix: [(String, String, ImageSenderItemSize, Bool, Bool)] = [

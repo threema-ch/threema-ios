@@ -28,6 +28,30 @@ final class TaskQueueTests: XCTestCase {
     override func tearDownWithError() throws {
         DDLog.remove(ddLoggerMock)
     }
+
+    /// Runs a task through the queue and waits for it. It runs only after the tasks before it are handled completely,
+    /// so a repeated completion of an earlier task would have happened by then.
+    private func awaitProbeTask(in taskQueue: TaskQueue) async throws {
+        let probeDone = expectation(description: "Probe task done")
+        try taskQueue.enqueue(task: TaskDefinitionMock()) { _, error in
+            XCTAssertNil(error)
+            DDLog.flushLog()
+            probeDone.fulfill()
+        }
+        taskQueue.spool()
+        await fulfillment(of: [probeDone], timeout: 10)
+    }
+
+    /// Task queue that records the spooling delays and runs the next task right away instead of waiting
+    private func makeTaskQueue(
+        frameworkInjector: BusinessInjectorMock,
+        spoolingDelaySchedulerMock: SpoolingDelaySchedulerMock = SpoolingDelaySchedulerMock()
+    ) -> TaskQueue {
+        TaskQueue(
+            frameworkInjectorResolver: FrameworkInjectorResolverMock(frameworkInjector: frameworkInjector),
+            spoolingDelayScheduler: spoolingDelaySchedulerMock.scheduler
+        )
+    }
     
     func testInterrupt() {
         let frameworkInjectorMock = BusinessInjectorMock(entityManager: testDatabase.backgroundEntityManager)
@@ -35,9 +59,7 @@ final class TaskQueueTests: XCTestCase {
         let msg = ContactDeletePhotoMessage()
         msg.messageID = BytesUtility.generateMessageID()
 
-        let tq = TaskQueue(
-            frameworkInjectorResolver: FrameworkInjectorResolverMock(frameworkInjector: frameworkInjectorMock)
-        )
+        let tq = makeTaskQueue(frameworkInjector: frameworkInjectorMock)
 
         let taskVolatile = TaskDefinitionSendAbstractMessage(message: msg, type: .volatile)
         try? tq.enqueue(task: taskVolatile, completionHandler: nil)
@@ -68,9 +90,7 @@ final class TaskQueueTests: XCTestCase {
         let msg = ContactDeletePhotoMessage()
         msg.messageID = BytesUtility.generateMessageID()
 
-        let tq = TaskQueue(
-            frameworkInjectorResolver: FrameworkInjectorResolverMock(frameworkInjector: frameworkInjectorMock)
-        )
+        let tq = makeTaskQueue(frameworkInjector: frameworkInjectorMock)
         
         let taskDropOnDisconnectExecuting = TaskDefinitionSendAbstractMessage(message: msg, type: .dropOnDisconnect)
         try? tq.enqueue(task: taskDropOnDisconnectExecuting) { _, _ in
@@ -131,9 +151,7 @@ final class TaskQueueTests: XCTestCase {
     func testSpoolServerConnectorDisconnected() {
         let frameworkInjectorMock = BusinessInjectorMock(entityManager: testDatabase.backgroundEntityManager)
 
-        let tq = TaskQueue(
-            frameworkInjectorResolver: FrameworkInjectorResolverMock(frameworkInjector: frameworkInjectorMock)
-        )
+        let tq = makeTaskQueue(frameworkInjector: frameworkInjectorMock)
 
         tq.spool()
 
@@ -160,9 +178,7 @@ final class TaskQueueTests: XCTestCase {
             serverConnector: serverConnectorMock
         )
 
-        let tq = TaskQueue(
-            frameworkInjectorResolver: FrameworkInjectorResolverMock(frameworkInjector: frameworkInjectorMock)
-        )
+        let tq = makeTaskQueue(frameworkInjector: frameworkInjectorMock)
 
         let message = TypingIndicatorMessage()
         message.fromIdentity = myIdentityStoreMock.identity
@@ -209,9 +225,7 @@ final class TaskQueueTests: XCTestCase {
             serverConnector: serverConnectorMock
         )
 
-        let tq = TaskQueue(
-            frameworkInjectorResolver: FrameworkInjectorResolverMock(frameworkInjector: frameworkInjectorMock)
-        )
+        let tq = makeTaskQueue(frameworkInjector: frameworkInjectorMock)
 
         let message = TypingIndicatorMessage()
         message.fromIdentity = myIdentityStoreMock.identity
@@ -259,9 +273,7 @@ final class TaskQueueTests: XCTestCase {
             messageProcessorMock.processIncomingBoxedMessageCalls.removeAll()
             serverConnectorMock.completedProcessingMessageCalls.removeAll()
 
-            let tq = TaskQueue(
-                frameworkInjectorResolver: FrameworkInjectorResolverMock(frameworkInjector: frameworkInjectorMock)
-            )
+            let tq = makeTaskQueue(frameworkInjector: frameworkInjectorMock)
 
             let message = BoxedMessage()
             message.messageID = BytesUtility.generateMessageID()
@@ -367,8 +379,10 @@ final class TaskQueueTests: XCTestCase {
             mediatorReflectedProcessor: mediatorReflectedProcessorMock
         )
 
-        let tq = TaskQueue(
-            frameworkInjectorResolver: FrameworkInjectorResolverMock(frameworkInjector: frameworkInjectorMock)
+        let spoolingDelaySchedulerMock = SpoolingDelaySchedulerMock()
+        let tq = makeTaskQueue(
+            frameworkInjector: frameworkInjectorMock,
+            spoolingDelaySchedulerMock: spoolingDelaySchedulerMock
         )
 
         let expect = expectation(description: "spool")
@@ -390,6 +404,8 @@ final class TaskQueueTests: XCTestCase {
 
         wait(for: [expect], timeout: 6)
 
+        // Exponential backoff of 2^(attempt - 1) seconds, without waiting for it
+        XCTAssertEqual(spoolingDelaySchedulerMock.delays, [0.5, 1.0, 2.0])
         XCTAssertTrue(ddLoggerMock.exists(message: "Waiting 0.5 seconds before execute next task"))
         XCTAssertTrue(ddLoggerMock.exists(message: "Waiting 1.0 seconds before execute next task"))
         XCTAssertTrue(ddLoggerMock.exists(message: "Waiting 2.0 seconds before execute next task"))
@@ -411,37 +427,30 @@ final class TaskQueueTests: XCTestCase {
         ddLoggerMock.logMessages.removeAll()
         serverConnectorMock.reflectMessageCalls.removeAll()
 
-        let taskQueue = TaskQueue(
-            frameworkInjectorResolver: FrameworkInjectorResolverMock(frameworkInjector: frameworkInjectorMock)
-        )
+        let taskQueue = makeTaskQueue(frameworkInjector: frameworkInjectorMock)
 
-        let expect = expectation(description: "spool")
+        let executionGate = ExecutionGate()
+        let task = TaskDefinitionMock(executionGate: executionGate)
 
-        // This test will alway run at least for 1s as we wait such that the interrupt can run and then we wait if the
-        // completion closure is called more than once.
-        
-        let task = TaskDefinitionMock(sleepInterval: 0.5)
-
+        let dropped = expectation(description: "Task dropped")
         var completionCalled = 0
         try taskQueue.enqueue(task: task) { _, error in
             XCTAssertEqual("\(TaskExecutionError.taskDropped)", "\(error!)")
             completionCalled += 1
-            DDLog.flushLog()
-            
-            // This helps us to check if the closure is called more than once
-            Task {
-                try await Task.sleep(seconds: 0.5)
-                expect.fulfill()
-            }
+            dropped.fulfill()
         }
 
+        // `spool()` marks the task as executing before it returns, the closed gate keeps it executing. So the second
+        // `spool()` finds it still running and `interrupt()` drops it while it executes.
         taskQueue.spool()
         taskQueue.spool()
         taskQueue.interrupt()
         taskQueue.spool()
-        
-        await fulfillment(of: [expect], timeout: 10)
-        
+        executionGate.open()
+
+        await fulfillment(of: [dropped], timeout: 10)
+        try await awaitProbeTask(in: taskQueue)
+
         XCTAssertEqual(1, completionCalled)
         XCTAssertEqual(taskQueue.list.count, 0)
         XCTAssertTrue(task.isDropped)
@@ -471,35 +480,31 @@ final class TaskQueueTests: XCTestCase {
         ddLoggerMock.logMessages.removeAll()
         serverConnectorMock.reflectMessageCalls.removeAll()
 
-        let taskQueue = TaskQueue(
-            frameworkInjectorResolver: FrameworkInjectorResolverMock(frameworkInjector: frameworkInjectorMock)
+        let taskQueue = makeTaskQueue(frameworkInjector: frameworkInjectorMock)
+
+        let executionGate = ExecutionGate()
+        let task = TaskDefinitionMock(
+            executionGate: executionGate,
+            customError: TaskExecutionError.wrongTaskDefinitionType
         )
 
-        let expect = expectation(description: "spool")
-
-        // This test will alway run at least for 1s as we wait such that the interrupt can run and then we wait if the
-        // completion closure is called more than once.
-        
-        let task = TaskDefinitionMock(sleepInterval: 0.5, customError: TaskExecutionError.wrongTaskDefinitionType)
-
+        let dropped = expectation(description: "Task dropped")
         var completionCalled = 0
         try taskQueue.enqueue(task: task) { _, error in
             XCTAssertEqual("\(TaskExecutionError.taskDropped)", "\(error!)")
             completionCalled += 1
-            DDLog.flushLog()
-            
-            // This helps us to check if the closure is called more than once
-            Task {
-                try await Task.sleep(seconds: 0.5)
-                expect.fulfill()
-            }
+            dropped.fulfill()
         }
 
+        // `spool()` marks the task as executing before it returns, the closed gate keeps it executing while
+        // `interrupt()` drops it. Then it fails with an error that is not `taskDropped`.
         taskQueue.spool()
         taskQueue.interrupt()
-        
-        await fulfillment(of: [expect], timeout: 10)
-        
+        executionGate.open()
+
+        await fulfillment(of: [dropped], timeout: 10)
+        try await awaitProbeTask(in: taskQueue)
+
         XCTAssertEqual(1, completionCalled)
         XCTAssertEqual(taskQueue.list.count, 0)
         XCTAssertTrue(task.isDropped)
@@ -524,9 +529,7 @@ final class TaskQueueTests: XCTestCase {
             ddLoggerMock.logMessages.removeAll()
             serverConnectorMock.sendMessageCalls.removeAll()
 
-            let tq = TaskQueue(
-                frameworkInjectorResolver: FrameworkInjectorResolverMock(frameworkInjector: frameworkInjectorMock)
-            )
+            let tq = makeTaskQueue(frameworkInjector: frameworkInjectorMock)
 
             let message = ContactDeletePhotoMessage()
             message.fromIdentity = "TESTER01"
@@ -583,9 +586,7 @@ final class TaskQueueTests: XCTestCase {
             serverConnector: serverConnectorMock
         )
 
-        let tq = TaskQueue(
-            frameworkInjectorResolver: FrameworkInjectorResolverMock(frameworkInjector: frameworkInjectorMock)
-        )
+        let tq = makeTaskQueue(frameworkInjector: frameworkInjectorMock)
 
         let expec = expectation(description: "discard")
 
@@ -635,9 +636,7 @@ final class TaskQueueTests: XCTestCase {
             ddLoggerMock.logMessages.removeAll()
             serverConnectorMock.reflectMessageCalls.removeAll()
 
-            let tq = TaskQueue(
-                frameworkInjectorResolver: FrameworkInjectorResolverMock(frameworkInjector: frameworkInjectorMock)
-            )
+            let tq = makeTaskQueue(frameworkInjector: frameworkInjectorMock)
 
             let expect = expectation(description: "spool")
 
@@ -657,10 +656,6 @@ final class TaskQueueTests: XCTestCase {
                 XCTAssertEqual(tq.list.count, 1)
                 XCTAssertEqual(serverConnectorMock.reflectMessageCalls.count, testCase.reflectMessageCalls)
                 XCTAssertEqual(task.retryCount, testCase.retryCount)
-
-                for m in self.ddLoggerMock.logMessages {
-                    print(m.message)
-                }
 
                 XCTAssertTrue(
                     self.ddLoggerMock
@@ -851,9 +846,7 @@ final class TaskQueueTests: XCTestCase {
         ddLoggerMock.logMessages.removeAll()
         serverConnectorMock.reflectMessageCalls.removeAll()
 
-        let taskQueue = TaskQueue(
-            frameworkInjectorResolver: FrameworkInjectorResolverMock(frameworkInjector: frameworkInjectorMock)
-        )
+        let taskQueue = makeTaskQueue(frameworkInjector: frameworkInjectorMock)
 
         let expect = expectation(description: "spool")
 
@@ -884,18 +877,8 @@ final class TaskQueueTests: XCTestCase {
             XCTAssertEqual(serverConnectorMock.completedProcessingMessageCalls.count, expectedAck ? 1 : 0)
             XCTAssertEqual(serverConnectorMock.reflectMessageCalls.count, 0)
 
-            for msg in self.ddLoggerMock.logMessages {
-                print(msg.message)
-            }
-
             for expectedLogMessage in expectedLogMessages {
                 if let expectedMessageProcessorError {
-                    print(String(
-                        format: expectedLogMessage,
-                        incomingBoxedMessage.messageID.hexString,
-                        "\(expectedMessageProcessorError)"
-                    ))
-
                     XCTAssertTrue(
                         self.ddLoggerMock
                             .starts(with: String(
@@ -906,11 +889,6 @@ final class TaskQueueTests: XCTestCase {
                     )
                 }
                 else {
-                    print(String(
-                        format: expectedLogMessage,
-                        incomingBoxedMessage.messageID.hexString
-                    ))
-
                     XCTAssertTrue(
                         self.ddLoggerMock
                             .starts(with: String(
@@ -1135,7 +1113,6 @@ final class TaskQueueTests: XCTestCase {
         _ expectedTaskDequeued: Bool
     ) throws {
         let assertTestCaseMessage = "Test case \(expectedTestCase)"
-        print("\(assertTestCaseMessage) start")
 
         var incomingMessage = D2d_IncomingMessage()
         incomingMessage.messageID = try BytesUtility.generateMessageID().littleEndian()
@@ -1204,9 +1181,7 @@ final class TaskQueueTests: XCTestCase {
         ddLoggerMock.logMessages.removeAll()
         serverConnectorMock.reflectMessageCalls.removeAll()
 
-        let taskQueue = TaskQueue(
-            frameworkInjectorResolver: FrameworkInjectorResolverMock(frameworkInjector: frameworkInjectorMock)
-        )
+        let taskQueue = makeTaskQueue(frameworkInjector: frameworkInjectorMock)
 
         let expect = expectation(description: "spool")
         expect.assertForOverFulfill = expectedServerConnectorError == nil // Because of retry after error
@@ -1240,10 +1215,6 @@ final class TaskQueueTests: XCTestCase {
                 XCTAssertTrue(serverConnectorMock.reflectMessageCalls.isEmpty, assertTestCaseMessage)
             }
 
-            for msg in self.ddLoggerMock.logMessages {
-                print(msg.message)
-            }
-
             for expectedLogMessage in expectedLogMessages {
                 if let expectedMediatorReflectedProcessorError {
                     let testLogMessage =
@@ -1261,8 +1232,6 @@ final class TaskQueueTests: XCTestCase {
                             )
                         }
 
-                    print("Test -> \(testLogMessage)")
-
                     XCTAssertTrue(
                         self.ddLoggerMock
                             .starts(with: testLogMessage),
@@ -1277,8 +1246,6 @@ final class TaskQueueTests: XCTestCase {
                 }
             }
         }
-
-        print("\(assertTestCaseMessage) end")
     }
 
     func testEncodeDecodeWithAllTaskTypes() throws {
@@ -1317,9 +1284,7 @@ final class TaskQueueTests: XCTestCase {
 
         let frameworkInjectorMock = BusinessInjectorMock(entityManager: testDatabase.backgroundEntityManager)
 
-        let tq = TaskQueue(
-            frameworkInjectorResolver: FrameworkInjectorResolverMock(frameworkInjector: frameworkInjectorMock)
-        )
+        let tq = makeTaskQueue(frameworkInjector: frameworkInjectorMock)
 
         // Add TaskDefinitionGroupDissolve
         let expectedGroupDissolveToMember = "MEMBER07"
@@ -1934,12 +1899,66 @@ final class TaskQueueTests: XCTestCase {
 
 // MARK: - Helper classes
 
+/// Records the requested spooling delays and runs `execute` right away instead of waiting
+private final class SpoolingDelaySchedulerMock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recordedDelays = [TimeInterval]()
+
+    var delays: [TimeInterval] {
+        lock.withLock { recordedDelays }
+    }
+
+    var scheduler: TaskQueue.SpoolingDelayScheduler {
+        { delay, execute in
+            self.lock.withLock { self.recordedDelays.append(delay) }
+            DispatchQueue.global().async(execute: execute)
+        }
+    }
+}
+
 private final class FrameworkInjectorResolverMock: FrameworkInjectorResolverProtocol {
     init(frameworkInjector: BusinessInjectorMock) {
         self.backgroundFrameworkInjector = frameworkInjector
     }
 
     private(set) var backgroundFrameworkInjector: FrameworkInjectorProtocol
+}
+
+/// Keeps the execution of a `TaskDefinitionMock` running until the test opens the gate
+private final class ExecutionGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var isOpen: Bool
+    private var waitingContinuations = [CheckedContinuation<Void, Never>]()
+
+    init(isOpen: Bool = false) {
+        self.isOpen = isOpen
+    }
+
+    func wait() async {
+        await withCheckedContinuation { continuation in
+            let isAlreadyOpen = lock.withLock {
+                if !isOpen {
+                    waitingContinuations.append(continuation)
+                }
+                return isOpen
+            }
+            if isAlreadyOpen {
+                continuation.resume()
+            }
+        }
+    }
+
+    func open() {
+        let continuations = lock.withLock {
+            isOpen = true
+            let continuations = waitingContinuations
+            waitingContinuations.removeAll()
+            return continuations
+        }
+        for continuation in continuations {
+            continuation.resume()
+        }
+    }
 }
 
 private final class TaskDefinitionMock: TaskDefinition {
@@ -1962,11 +1981,11 @@ private final class TaskDefinitionMock: TaskDefinition {
         "<\(Swift.type(of: self))>"
     }
     
-    let sleepInterval: TimeInterval
+    let executionGate: ExecutionGate
     let customError: Error?
-    
-    init(sleepInterval: TimeInterval, customError: Error? = nil) {
-        self.sleepInterval = sleepInterval
+
+    init(executionGate: ExecutionGate = ExecutionGate(isOpen: true), customError: Error? = nil) {
+        self.executionGate = executionGate
         self.customError = customError
         super.init(type: .dropOnDisconnect)
     }
@@ -1984,7 +2003,7 @@ private final class TaskExecutionMock: TaskExecution, TaskExecutionProtocol {
         
         return Promise { seal in
             Task {
-                try await Task.sleep(seconds: task.sleepInterval)
+                await task.executionGate.wait()
                 
                 if let customError = task.customError {
                     seal.reject(customError)

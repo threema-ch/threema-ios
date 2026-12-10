@@ -449,6 +449,7 @@ final class MediatorReflectedOutgoingMessageProcessor {
         outgoingMessage omsg: D2d_OutgoingMessage,
         voipCallOfferMessage amsg: BoxVoIPCallOfferMessage
     ) throws -> Promise<Void> {
+        amsg.date = getCreatedAt(for: omsg)
         guard let msg = VoIPCallMessageDecoder.decodeVoIPCallOffer(
             from: amsg,
             receivedAsReflected: true,
@@ -470,6 +471,7 @@ final class MediatorReflectedOutgoingMessageProcessor {
         outgoingMessage omsg: D2d_OutgoingMessage,
         voipCallAnswerMessage amsg: BoxVoIPCallAnswerMessage
     ) throws -> Promise<Void> {
+        amsg.date = getCreatedAt(for: omsg)
         guard let msg = VoIPCallMessageDecoder.decodeVoIPCallAnswer(
             from: amsg,
             receivedAsReflected: true,
@@ -491,6 +493,7 @@ final class MediatorReflectedOutgoingMessageProcessor {
         outgoingMessage omsg: D2d_OutgoingMessage,
         voipCallIceCandidatesMessage amsg: BoxVoIPCallIceCandidatesMessage
     ) throws -> Promise<Void> {
+        amsg.date = getCreatedAt(for: omsg)
         guard let msg = VoIPCallMessageDecoder.decodeVoIPCallIceCandidates(
             from: amsg,
             receivedAsReflected: true,
@@ -513,6 +516,7 @@ final class MediatorReflectedOutgoingMessageProcessor {
         voipCallHangupMessage amsg: BoxVoIPCallHangupMessage
     ) throws -> Promise<Void> {
         let receiverIdentity = try getReceiverIdentity(for: omsg)
+        amsg.date = getCreatedAt(for: omsg)
         guard let msg = VoIPCallMessageDecoder.decodeVoIPCallHangup(
             from: amsg,
             contactIdentity: receiverIdentity,
@@ -535,6 +539,7 @@ final class MediatorReflectedOutgoingMessageProcessor {
         voipCallRingingMessage amsg: BoxVoIPCallRingingMessage
     ) throws -> Promise<Void> {
         let receiverIdentity = try getReceiverIdentity(for: omsg)
+        amsg.date = getCreatedAt(for: omsg)
         guard let msg = VoIPCallMessageDecoder.decodeVoIPCallRinging(
             from: amsg,
             contactIdentity: receiverIdentity,

@@ -135,6 +135,8 @@ final class AppLaunchSequenceManager {
 
     private let resolveAppSetupState: AppSetupStateResolver
 
+    private let cleanUpLocalBackupRestore: () -> Void
+
     /// How often the identity keychain read is repeated before concluding the identity is genuinely
     /// gone. See ``isIdentityConfirmedMissing()``.
     private let missingIdentityConfirmationAttempts: Int
@@ -149,6 +151,9 @@ final class AppLaunchSequenceManager {
     private var remoteSecretFailureCount = 0
     private let remoteSecretDeleteOptionThreshold = 5
 
+    /// Shows the progress of the database, files and app migrations
+    weak var migrationProgressPresenter: (any MigrationProgressPresenting)?
+
     init(
         bootstrap: BootstrapContainer,
         loadThreemaIdentity: @escaping () throws -> ThreemaIdentity? = {
@@ -157,12 +162,16 @@ final class AppLaunchSequenceManager {
         resolveAppSetupState: @escaping AppSetupStateResolver = {
             AppSetup.resolveState()
         },
+        cleanUpLocalBackupRestore: @escaping () -> Void = {
+            LocalBackupRestoreCleanup().cleanUpIfPending()
+        },
         missingIdentityConfirmationAttempts: Int = 5,
         missingIdentityConfirmationDelay: Duration? = .milliseconds(250)
     ) {
         self.bootstrap = bootstrap
         self.loadThreemaIdentity = loadThreemaIdentity
         self.resolveAppSetupState = resolveAppSetupState
+        self.cleanUpLocalBackupRestore = cleanUpLocalBackupRestore
         self.missingIdentityConfirmationAttempts = max(1, missingIdentityConfirmationAttempts)
         self.missingIdentityConfirmationDelay = missingIdentityConfirmationDelay
     }
@@ -175,6 +184,11 @@ final class AppLaunchSequenceManager {
         if bootstrap.bootstrapKeychainManager.isKeychainLocked {
             return .protectedDataUnavailable
         }
+
+        // A local data backup restore that failed, crashed or was killed after it stored data leaves a half restored
+        // app behind. All local data is deleted before anything below reads the identity or the setup state, so the
+        // app launches into onboarding and the restore can start over.
+        cleanUpLocalBackupRestore()
 
         // After a device restore, UserDefaults (including AppSetup.state) survive but keychain
         // items marked "this device only" (e.g. identity) do not. Reset identity user defaults
@@ -343,7 +357,8 @@ final class AppLaunchSequenceManager {
             let businessResolver = BusinessResolver(
                 myIdentityStore: bootstrap.bootstrapIdentityStore.store,
                 licenseStore: bootstrap.licenseStore.store,
-                flavorService: bootstrap.flavorService
+                flavorService: bootstrap.flavorService,
+                migrationProgressPresenter: migrationProgressPresenter
             )
             
             let businessInjector = try await businessResolver.resolve(

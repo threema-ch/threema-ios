@@ -17,9 +17,9 @@ struct MediaSettingsView: View {
                     ImageSizePickerView(selectionItem: $imageSize)
                         .environmentObject(settingsStore)
                 } label: {
-                    SettingsListItemView(
-                        cellTitle: #localize("settings_media_image_size_title"),
-                        accessoryText: imageSize.rawValue.localized
+                    LabeledContent(
+                        #localize("settings_media_image_size_title"),
+                        value: imageSize.rawValue.localized
                     )
                 }
 
@@ -27,9 +27,9 @@ struct MediaSettingsView: View {
                     VideoQualityPickerView(selectionItem: $videoQuality)
                         .environmentObject(settingsStore)
                 } label: {
-                    SettingsListItemView(
-                        cellTitle: #localize("settings_media_video_quality_title"),
-                        accessoryText: videoQuality.rawValue.localized
+                    LabeledContent(
+                        #localize("settings_media_video_quality_title"),
+                        value: videoQuality.rawValue.localized
                     )
                 }
 

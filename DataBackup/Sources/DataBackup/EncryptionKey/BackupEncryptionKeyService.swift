@@ -77,6 +77,12 @@ public final class BackupEncryptionKeyService: BackupEncryptionKeyServiceProtoco
         setCurrentKey(usedKey)
     }
 
+    public func adoptKey(_ key: String) throws {
+        let adoptedKey = BackupEncryptionKey.default(key: key, lastBackupDate: now())
+        try save(adoptedKey)
+        setCurrentKey(adoptedKey)
+    }
+
     // MARK: - Private methods
 
     private func setCurrentKey(_ key: BackupEncryptionKey) {

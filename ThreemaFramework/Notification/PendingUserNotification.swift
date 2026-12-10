@@ -72,8 +72,11 @@ public final class PendingUserNotification: NSObject, NSSecureCoding {
     public var isGroupMessage: Bool? {
         // `flagGroupMessage` is deprecated. If it is missing we don't know whether it is a group message or not
         // We thus do not use it for determining whether this is a group message or not
-        if let msg = baseMessage {
-            msg.isGroupMessage
+        if let baseMessage,
+           let managedObjectContext = baseMessage.managedObjectContext {
+            managedObjectContext.performAndWait {
+                baseMessage.isGroupMessage
+            }
         }
         else if let msg = abstractMessage {
             msg.flagGroupMessage()
@@ -87,8 +90,11 @@ public final class PendingUserNotification: NSObject, NSSecureCoding {
     }
     
     public var messageID: String? {
-        if let id = baseMessage?.id {
-            id.hexString
+        if let baseMessage,
+           let managedObjectContext = baseMessage.managedObjectContext {
+            managedObjectContext.performAndWait {
+                baseMessage.id.hexString
+            }
         }
         else if let id = abstractMessage?.messageID {
             id.hexString
@@ -120,8 +126,11 @@ public final class PendingUserNotification: NSObject, NSSecureCoding {
            let from = abstractMessage.fromIdentity {
             return from
         }
-        if let baseMessage {
-            return baseMessage.sender?.identity
+        if let baseMessage,
+           let managedObjectContext = baseMessage.managedObjectContext {
+            return managedObjectContext.performAndWait {
+                baseMessage.sender?.identity
+            }
         }
         
         return nil

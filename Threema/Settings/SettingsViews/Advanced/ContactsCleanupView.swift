@@ -256,8 +256,7 @@ struct ContactsCleanupView: View {
     
     /// Iterate over all call history entries received from the given duplicates and delete them.
     /// This does not change call messages displayed in the chat.
-    /// CallHistoryManager relies on the entries solely to display (or hide) missed calls from the past,
-    /// hence it is safe to remove them.
+    /// `CallTracker` only needs the entries while a call is open, hence it is safe to remove them.
     fileprivate func removeCallHistoryForDuplicates(
         duplicateContacts: [ContactEntity],
         partialID: String,

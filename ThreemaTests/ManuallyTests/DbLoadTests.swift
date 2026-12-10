@@ -1655,6 +1655,109 @@ final class DBLoadTests: XCTestCase {
         }
     }
     
+    // MARK: File messages for the media browser
+
+    /// Files for the file list of the media browser: several types in random months, every third only remote (download
+    /// badge), captions of different lengths and with markup
+    func testLoadFileMessagesInRandomMonths() throws {
+        let fileCount = 50
+
+        _ = createContacts(for: ["ECHOECHO"])
+        let entityManager = PersistenceManager(
+            appGroupID: AppGroup.groupID(),
+            userDefaults: AppGroup.userDefaults(),
+            remoteSecretManager: RemoteSecretProvider.remoteSecretManager
+        ).entityManager
+        var conversation: ConversationEntity?
+        entityManager.performAndWaitSave {
+            if let contact = entityManager.entityFetcher.contactEntity(for: "ECHOECHO") {
+                conversation = entityManager.conversation(forContact: contact, createIfNotExisting: true)
+            }
+        }
+        let echoConversation = try XCTUnwrap(conversation)
+
+        let testBundle = Bundle(for: DBLoadTests.self)
+        let pdfURL = try XCTUnwrap(testBundle.url(forResource: "Test", withExtension: "pdf"))
+        let pdfData = try Data(contentsOf: pdfURL)
+
+        let files: [(name: String, mimeType: String, data: Data)] = [
+            ("Quarterly-Report.pdf", "application/pdf", pdfData),
+            (
+                "Contract with a very long file name that does not fit into one line of the list.pdf",
+                "application/pdf",
+                pdfData
+            ),
+            ("Holiday photos.zip", "application/zip", Data(repeating: 0, count: 100_000)),
+            (
+                "Minutes.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                Data(repeating: 0, count: 40000)
+            ),
+            ("Echo.vcf", "text/vcard", Data("BEGIN:VCARD\nVERSION:3.0\nFN:Echo Echo\nEND:VCARD\n".utf8)),
+        ]
+
+        // Counts coprime to the number of files, so every file type gets every caption and state
+        let captions: [String?] = [
+            nil,
+            "Final version",
+            nil,
+            """
+            Please check *page 4* before the meeting on Friday. The numbers in _section 2_ changed again, and the \
+            summary at the end is still from the last quarter. A long caption to test expanding and collapsing.
+            """,
+        ]
+
+        for i in 0..<fileCount {
+            print("File: \(i) / \(fileCount)")
+
+            let file = files[i % files.count]
+            loadFile(
+                named: file.name,
+                mimeType: file.mimeType,
+                data: i % 3 == 0 ? nil : file.data,
+                caption: captions[i % captions.count],
+                echoConversation,
+                entityManager
+            )
+        }
+    }
+
+    /// Adds a received file message (type 0) at a random date
+    /// - Parameter data: `nil` adds a message whose data is still on the blob server
+    func loadFile(
+        named fileName: String,
+        mimeType: String,
+        data: Data?,
+        caption: String?,
+        _ conversation: ConversationEntity,
+        _ entityManager: EntityManager
+    ) {
+        entityManager.performAndWaitSave {
+            let message: FileMessageEntity = entityManager.entityCreator.fileMessageEntity(in: conversation)
+            if let data {
+                message.data = entityManager.entityCreator.fileDataEntity(data: data)
+            }
+            else {
+                message.blobID = BytesUtility.generateBlobID()
+            }
+            message.fileName = fileName
+            message.fileSize = NSNumber(integerLiteral: data?.count ?? 1_234_567)
+            message.mimeType = mimeType
+            message.type = NSNumber(integerLiteral: 0)
+            message.caption = caption
+            // Within the last three years, so month headers show both with and without year
+            message.date = Date.now.addingTimeInterval(-TimeInterval(Int.random(in: 0...94_608_000)))
+            message.deliveryDate = message.date
+            message.sender = conversation.contact
+            message.sent = NSNumber(booleanLiteral: true)
+            message.delivered = NSNumber(booleanLiteral: true)
+            message.read = NSNumber(booleanLiteral: true)
+            message.remoteSentDate = Date.now
+            message.encryptionKey = NaClCrypto.shared().randomBytes(kBlobKeyLen)
+            message.json = FileMessageEncoder.jsonString(for: message)
+        }
+    }
+    
     // MARK: File message helper
     
     private func add(

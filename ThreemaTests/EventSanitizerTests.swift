@@ -1,4 +1,4 @@
-import Sentry
+import SentrySwift
 import Testing
 @testable import Threema
 
@@ -57,15 +57,15 @@ struct EventSanitizerTests {
     func stripsRegisters() {
         let sanitizer = EventSanitizer(contactIdentities: { [] })
 
-        let event = Sentry.Event()
+        let event = SentryHeaders.Event()
 
         // swiftformat:disable:next acronyms
-        let thread = Sentry.SentryThread(threadId: NSNumber(value: 0))
-        thread.stacktrace = Sentry.SentryStacktrace(frames: [], registers: ["r0": "0x1"])
+        let thread = SentryHeaders.SentryThread(threadId: NSNumber(value: 0))
+        thread.stacktrace = SentryHeaders.SentryStacktrace(frames: [], registers: ["r0": "0x1"])
         event.threads = [thread]
 
-        let exception = Sentry.Exception(value: "boom", type: "NSException")
-        exception.stacktrace = Sentry.SentryStacktrace(frames: [], registers: ["r0": "0x1"])
+        let exception = SentryHeaders.Exception(value: "boom", type: "NSException")
+        exception.stacktrace = SentryHeaders.SentryStacktrace(frames: [], registers: ["r0": "0x1"])
         event.exceptions = [exception]
 
         sanitizer.sanitize(event)
@@ -78,10 +78,10 @@ struct EventSanitizerTests {
     func stripsUserGeoAndIPAddress() {
         let sanitizer = EventSanitizer(contactIdentities: { [] })
 
-        let event = Sentry.Event()
-        let user = Sentry.User()
+        let event = SentryHeaders.Event()
+        let user = SentryHeaders.User()
         user.ipAddress = "1.2.3.4"
-        let geo = Sentry.Geo()
+        let geo = SentryHeaders.Geo()
         geo.city = "Zürich"
         user.geo = geo
         event.user = user
@@ -92,12 +92,49 @@ struct EventSanitizerTests {
         #expect(event.user?.geo == nil)
     }
 
+    @Test("Removes the NSException user info context")
+    func removesExceptionUserInfoContext() {
+        let sanitizer = EventSanitizer(contactIdentities: { [] })
+
+        let event = SentryHeaders.Event()
+        event.context = [
+            "user info": ["NSValidationErrorObject": "<ContactEntity> firstName = Alice"],
+            "app": ["app_version": "1.0"],
+        ]
+
+        sanitizer.sanitize(event)
+
+        #expect(event.context?["user info"] == nil)
+        #expect(event.context?["app"]?["app_version"] as? String == "1.0")
+    }
+
+    @Test("Removes device state from the device context")
+    func removesDeviceState() {
+        let sanitizer = EventSanitizer(contactIdentities: { [] })
+
+        let event = SentryHeaders.Event()
+        event.context = [
+            "device": [
+                "model": "iPhone18,1",
+                "connection_type": "cellular",
+                "connection_effective_type": "5g",
+                "hinge_status": "open",
+                "low_power_mode": true,
+            ],
+        ]
+
+        sanitizer.sanitize(event)
+
+        let device = event.context?["device"]
+        #expect(device?.keys.sorted() == ["model"])
+    }
+
     @Test("Redacts the exception value")
     func redactsExceptionValue() {
         let sanitizer = EventSanitizer(contactIdentities: { [] })
 
-        let event = Sentry.Event()
-        event.exceptions = [Sentry.Exception(value: "password=hunter2", type: "NSException")]
+        let event = SentryHeaders.Event()
+        event.exceptions = [SentryHeaders.Exception(value: "password=hunter2", type: "NSException")]
 
         sanitizer.sanitize(event)
 
@@ -108,11 +145,11 @@ struct EventSanitizerTests {
     func redactsAllExceptionValues() {
         let sanitizer = EventSanitizer(contactIdentities: { ["ECHOECHO"] })
 
-        let event = Sentry.Event()
+        let event = SentryHeaders.Event()
         event.exceptions = [
-            Sentry.Exception(value: "password=hunter2", type: "NSException"),
-            Sentry.Exception(value: "sent to ECHOECHO", type: "NSException"),
-            Sentry.Exception(value: "harmless", type: "NSException"),
+            SentryHeaders.Exception(value: "password=hunter2", type: "NSException"),
+            SentryHeaders.Exception(value: "sent to ECHOECHO", type: "NSException"),
+            SentryHeaders.Exception(value: "harmless", type: "NSException"),
         ]
 
         sanitizer.sanitize(event)
@@ -128,10 +165,10 @@ struct EventSanitizerTests {
             return []
         })
 
-        let event = Sentry.Event()
+        let event = SentryHeaders.Event()
         event.exceptions = [
-            Sentry.Exception(value: "a", type: "NSException"),
-            Sentry.Exception(value: "b", type: "NSException"),
+            SentryHeaders.Exception(value: "a", type: "NSException"),
+            SentryHeaders.Exception(value: "b", type: "NSException"),
         ]
 
         sanitizer.sanitize(event)

@@ -83,7 +83,7 @@ struct MediatorReflectedGroupSyncProcessorTests {
             myIdentityStoreMock: myIdentityStoreMock
         )
 
-        groupManagerMock.getGroupReturns.append(
+        let group = testDatabase.entityManager.performAndWait {
             Group(
                 myIdentityStore: myIdentityStoreMock,
                 userSettings: businessInjectorMock.userSettings,
@@ -92,7 +92,8 @@ struct MediatorReflectedGroupSyncProcessorTests {
                 conversation: conversationEntity,
                 lastSyncRequest: nil
             )
-        )
+        }
+        groupManagerMock.getGroupReturns.append(group)
 
         // Act
         await confirmation(expectedCount: 1) { confirmation in
@@ -120,23 +121,25 @@ struct MediatorReflectedGroupSyncProcessorTests {
             } as Void
         }
 
-        let groupEntities = try #require(
-            testDatabase.entityManager.entityFetcher
-                .groupEntities(for: expectedGroupIdentity.id)
-        )
-        #expect(
-            groupEntities
-                .count(where: {
-                    $0.groupID == expectedGroupIdentity.id && $0.state.intValue == GroupEntity.GroupState.active
-                        .rawValue
-                }) ==
-                1
-        )
-        let conversationEntities = try #require(testDatabase.entityManager.entityFetcher.conversationEntities())
-        #expect(
-            conversationEntities
-                .count(where: { $0.isGroup && $0.groupID == expectedGroupIdentity.id && $0.contact == nil }) == 1
-        )
+        try testDatabase.entityManager.performAndWait {
+            let groupEntities = try #require(
+                testDatabase.entityManager.entityFetcher
+                    .groupEntities(for: expectedGroupIdentity.id)
+            )
+            #expect(
+                groupEntities
+                    .count(where: {
+                        $0.groupID == expectedGroupIdentity.id && $0.state.intValue == GroupEntity.GroupState.active
+                            .rawValue
+                    }) ==
+                    1
+            )
+            let conversationEntities = try #require(testDatabase.entityManager.entityFetcher.conversationEntities())
+            #expect(
+                conversationEntities
+                    .count(where: { $0.isGroup && $0.groupID == expectedGroupIdentity.id && $0.contact == nil }) == 1
+            )
+        }
     }
 
     @Test func deletionOfInactiveGroup() async throws {
@@ -171,7 +174,7 @@ struct MediatorReflectedGroupSyncProcessorTests {
             groupEntity.state = NSNumber(integerLiteral: GroupEntity.GroupState.left.rawValue)
         }
 
-        groupManagerMock.getGroupReturns.append(
+        let group = testDatabase.entityManager.performAndWait {
             Group(
                 myIdentityStore: myIdentityStoreMock,
                 userSettings: businessInjectorMock.userSettings,
@@ -180,7 +183,8 @@ struct MediatorReflectedGroupSyncProcessorTests {
                 conversation: conversationEntity,
                 lastSyncRequest: nil
             )
-        )
+        }
+        groupManagerMock.getGroupReturns.append(group)
 
         // Act
         await confirmation(expectedCount: 1) { confirmation in
@@ -200,18 +204,20 @@ struct MediatorReflectedGroupSyncProcessorTests {
             } as Void
         }
 
-        let groupEntities = try #require(
-            testDatabase.entityManager.entityFetcher
-                .groupEntities(for: expectedGroupIdentity.id)
-        )
-        #expect(
-            groupEntities
-                .count(where: {
-                    $0.groupID == expectedGroupIdentity.id && $0.state.intValue == GroupEntity.GroupState.left
-                        .rawValue
-                }) ==
-                1
-        )
-        #expect(testDatabase.entityManager.entityFetcher.conversationEntities()?.isEmpty ?? true)
+        try testDatabase.entityManager.performAndWait {
+            let groupEntities = try #require(
+                testDatabase.entityManager.entityFetcher
+                    .groupEntities(for: expectedGroupIdentity.id)
+            )
+            #expect(
+                groupEntities
+                    .count(where: {
+                        $0.groupID == expectedGroupIdentity.id && $0.state.intValue == GroupEntity.GroupState.left
+                            .rawValue
+                    }) ==
+                    1
+            )
+            #expect(testDatabase.entityManager.entityFetcher.conversationEntities()?.isEmpty ?? true)
+        }
     }
 }

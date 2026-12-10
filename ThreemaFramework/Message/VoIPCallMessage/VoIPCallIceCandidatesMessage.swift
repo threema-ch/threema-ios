@@ -6,6 +6,7 @@ public final class VoIPCallIceCandidatesMessage: NSObject {
     public let candidates: [RTCIceCandidate]
     public var contactIdentity: String!
     public let callID: VoIPCallID
+    public var date: Date?
     public var completion: (() -> Void)?
     
     public let receivedAsReflected: Bool?

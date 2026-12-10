@@ -46,12 +46,10 @@ actor MediatorSyncableGroup {
         update(identity: identity, members: Set(group.allActiveMemberIdentitiesWithoutCreator))
         update(identity: identity, name: group.name)
 
-        var pushSetting = pushSettingManager.find(forGroup: identity)
+        let pushSetting = pushSettingManager.find(forGroup: identity)
         updateNotificationTrigger(
             identity: identity,
-            type: pushSetting.type,
-            expiresAt: pushSetting.periodOffTillDate,
-            mentioned: pushSetting.mentioned
+            pushSetting: pushSetting
         )
 
         update(identity: identity, profilePicture: group.old_ProfilePicture)
@@ -131,9 +129,7 @@ actor MediatorSyncableGroup {
 
     func updateNotificationTrigger(
         identity: GroupIdentity,
-        type: PushSetting.PushSettingType?,
-        expiresAt: Date?,
-        mentioned: Bool
+        pushSetting: PushSetting,
     ) {
         guard userSettings.enableMultiDevice else {
             return
@@ -141,9 +137,7 @@ actor MediatorSyncableGroup {
 
         var sGroup = getSyncGroup(identity)
         sGroup.update(
-            notificationTriggerType: type,
-            notificationTriggerExpiresAt: expiresAt,
-            notificationTriggerMentioned: mentioned
+            pushSetting: pushSetting
         )
         setSyncGroup(sGroup)
     }

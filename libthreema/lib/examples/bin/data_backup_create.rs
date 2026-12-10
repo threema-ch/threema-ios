@@ -1,5 +1,4 @@
 //! Example for creating a data backup.
-#![expect(unused_crate_dependencies, reason = "Example triggered false positive")]
 mod utils;
 
 use std::{
@@ -99,8 +98,9 @@ mod provider {
 
     use core::{cmp::min, iter, ops::Range};
     use std::{
-        collections::{BTreeMap, HashMap, HashSet},
+        collections::{HashMap, HashSet},
         sync::{Arc, Mutex},
+        vec::IntoIter,
     };
 
     use libthreema::{
@@ -129,9 +129,8 @@ mod provider {
             user_profile::{IdentityData, UserProfile, UserProfileProvider},
         },
         protobuf,
-        provider::{NonceProvider, ProviderError},
+        provider::{BatchIterator, NonceProvider, ProviderError},
     };
-    use libthreema_macros::concat_fixed_bytes;
     use tracing::warn;
 
     use crate::{
@@ -140,6 +139,18 @@ mod provider {
     };
 
     const PROFILE_PICTURE_BYTE_LENGTH: Range<usize> = 1024..(2 * 1024);
+
+    struct CreateBatchIterator<T, const BATCH_SIZE: usize>(IntoIter<T>);
+    impl<T, const BATCH_SIZE: usize> BatchIterator<T> for CreateBatchIterator<T, BATCH_SIZE> {
+        fn next(&mut self) -> Result<Option<Vec<T>>, ProviderError> {
+            let batch = self.0.by_ref().take(BATCH_SIZE).collect::<Vec<_>>();
+            if batch.is_empty() {
+                Ok(None)
+            } else {
+                Ok(Some(batch))
+            }
+        }
+    }
 
     pub(super) struct CreateSettingsProvider;
     impl SettingsProvider for CreateSettingsProvider {
@@ -177,12 +188,14 @@ mod provider {
     pub(super) struct CreateContactProvider {
         pub(super) user_identity: ThreemaId,
         pub(super) random_number_generator: Arc<Mutex<RandomNumberGenerator>>,
-        pub(super) contacts: Arc<Mutex<BTreeMap<ThreemaId, protobuf::d2d_sync::contact::AcquaintanceLevel>>>,
+        pub(super) contacts: Arc<Mutex<HashMap<ThreemaId, protobuf::d2d_sync::contact::AcquaintanceLevel>>>,
     }
     impl CreateContactProvider {
-        fn random_contact(
+        const CONTACTS_PER_BATCH: usize = 512;
+
+        fn choose_random_contact(
             random_number_generator: &Arc<Mutex<RandomNumberGenerator>>,
-            contacts: &Arc<Mutex<BTreeMap<ThreemaId, protobuf::d2d_sync::contact::AcquaintanceLevel>>>,
+            contacts: &Arc<Mutex<HashMap<ThreemaId, protobuf::d2d_sync::contact::AcquaintanceLevel>>>,
         ) -> Option<ThreemaId> {
             let contacts: Vec<ThreemaId> = contacts
                 .lock_unwrap()
@@ -202,7 +215,57 @@ mod provider {
                 .random_choice(&contacts)
                 .copied()
         }
+
+        fn random_contact(
+            &self,
+            identity: ThreemaId,
+            acquaintance_level: protobuf::d2d_sync::contact::AcquaintanceLevel,
+        ) -> ContactWithProfilePictures {
+            let mut random_number_generator = self.random_number_generator.lock_unwrap();
+            ContactWithProfilePictures {
+                contact: Contact {
+                    identity,
+                    public_key: PublicKey::from(random_number_generator.random_fixed_length_bytes()),
+                    created_at: random_number_generator.generate(),
+                    last_update_at: random_number_generator.random_optional_u64(),
+                    first_name: random_number_generator.random_string(0..20),
+                    last_name: random_number_generator.random_string(0..20),
+                    nickname: random_number_generator.random_string(0..20),
+                    verification_level: protobuf::d2d_sync::contact::VerificationLevel::Unverified,
+                    work_verification_level: protobuf::d2d_sync::contact::WorkVerificationLevel::None,
+                    identity_type: protobuf::d2d_sync::contact::IdentityType::Work,
+                    acquaintance_level,
+                    activity_state: protobuf::d2d_sync::contact::ActivityState::Active,
+                    feature_mask: FeatureMask(0),
+                    sync_state: protobuf::d2d_sync::contact::SyncState::Initial,
+                    work_last_full_sync_at: random_number_generator.random_optional_u64(),
+                    work_availability_status: None,
+                    read_receipt_policy_override: None,
+                    typing_indicator_policy_override: None,
+                    notification_trigger_policy_override: None,
+                    conversation_category: protobuf::d2d_sync::ConversationCategory::Default,
+                    conversation_visibility: protobuf::d2d_sync::ConversationVisibility::Normal,
+                },
+                contact_defined_profile_picture: if random_number_generator.generate() {
+                    Some(ProfilePicture {
+                        media_type: ProfilePictureMediaType::Jpeg,
+                        data: random_number_generator.random_bytes(PROFILE_PICTURE_BYTE_LENGTH),
+                    })
+                } else {
+                    None
+                },
+                user_defined_profile_picture: if random_number_generator.generate() {
+                    Some(ProfilePicture {
+                        media_type: ProfilePictureMediaType::Jpeg,
+                        data: random_number_generator.random_bytes(PROFILE_PICTURE_BYTE_LENGTH),
+                    })
+                } else {
+                    None
+                },
+            }
+        }
     }
+
     impl ContactProvider for CreateContactProvider {
         fn add(&mut self, _contacts: Vec<Contact>) -> Result<(), ProviderError> {
             unimplemented!("Not needed for backup create");
@@ -250,6 +313,20 @@ mod provider {
             Ok(self.contacts.lock_unwrap().keys().copied().collect())
         }
 
+        fn get_iterator(
+            &self,
+        ) -> Result<Box<dyn BatchIterator<ContactWithProfilePictures> + Send + Sync>, ProviderError> {
+            let contacts = self
+                .contacts
+                .lock_unwrap()
+                .iter()
+                .map(|contact| self.random_contact(*contact.0, *contact.1))
+                .collect::<Vec<_>>();
+            Ok(Box::new(CreateBatchIterator::<_, { Self::CONTACTS_PER_BATCH }>(
+                contacts.into_iter(),
+            )))
+        }
+
         fn get_with_profile_pictures(
             &self,
             identity: ThreemaId,
@@ -261,54 +338,11 @@ mod provider {
                 ));
             }
 
-            // Get a snapshot of the contact (if it exists).
             let contacts = self.contacts.lock_unwrap();
             let Some(acquaintance_level) = contacts.get(&identity) else {
                 return Ok(None);
             };
-
-            let mut random_number_generator = self.random_number_generator.lock_unwrap();
-            Ok(Some(ContactWithProfilePictures {
-                contact: Contact {
-                    identity,
-                    public_key: PublicKey::from(random_number_generator.random_fixed_length_bytes()),
-                    created_at: random_number_generator.generate(),
-                    last_update_at: random_number_generator.random_optional_u64(),
-                    first_name: random_number_generator.random_string(0..20),
-                    last_name: random_number_generator.random_string(0..20),
-                    nickname: random_number_generator.random_string(0..20),
-                    verification_level: protobuf::d2d_sync::contact::VerificationLevel::Unverified,
-                    work_verification_level: protobuf::d2d_sync::contact::WorkVerificationLevel::None,
-                    identity_type: protobuf::d2d_sync::contact::IdentityType::Work,
-                    acquaintance_level: *acquaintance_level,
-                    activity_state: protobuf::d2d_sync::contact::ActivityState::Active,
-                    feature_mask: FeatureMask(0),
-                    sync_state: protobuf::d2d_sync::contact::SyncState::Initial,
-                    work_last_full_sync_at: random_number_generator.random_optional_u64(),
-                    work_availability_status: None,
-                    read_receipt_policy_override: None,
-                    typing_indicator_policy_override: None,
-                    notification_trigger_policy_override: None,
-                    conversation_category: protobuf::d2d_sync::ConversationCategory::Default,
-                    conversation_visibility: protobuf::d2d_sync::ConversationVisibility::Normal,
-                },
-                contact_defined_profile_picture: if random_number_generator.generate() {
-                    Some(ProfilePicture {
-                        media_type: ProfilePictureMediaType::Jpeg,
-                        data: random_number_generator.random_bytes(PROFILE_PICTURE_BYTE_LENGTH),
-                    })
-                } else {
-                    None
-                },
-                user_defined_profile_picture: if random_number_generator.generate() {
-                    Some(ProfilePicture {
-                        media_type: ProfilePictureMediaType::Jpeg,
-                        data: random_number_generator.random_bytes(PROFILE_PICTURE_BYTE_LENGTH),
-                    })
-                } else {
-                    None
-                },
-            }))
+            Ok(Some(self.random_contact(identity, *acquaintance_level)))
         }
 
         fn is_explicitly_blocked(&self, _identity: ThreemaId) -> Result<bool, ProviderError> {
@@ -322,20 +356,18 @@ mod provider {
 
     pub(super) struct CreateDistributionListProvider {
         pub(super) random_number_generator: Arc<Mutex<RandomNumberGenerator>>,
-        pub(super) distribution_lists: Arc<Mutex<BTreeMap<DistributionListId, HashSet<ThreemaId>>>>,
+        pub(super) distribution_lists: Arc<Mutex<HashMap<DistributionListId, HashSet<ThreemaId>>>>,
     }
-    impl DistributionListProvider for CreateDistributionListProvider {
-        fn add(&mut self, _distribution_lists: Vec<DistributionList>) -> Result<(), ProviderError> {
-            unimplemented!("Not needed for backup create");
-        }
+    impl CreateDistributionListProvider {
+        const DISTRIBUTION_LISTS_PER_BATCH: usize = 512;
 
-        fn get(&self, id: DistributionListId) -> Result<Option<DistributionList>, ProviderError> {
-            let Some(members) = self.distribution_lists.lock_unwrap().get(&id).cloned() else {
-                return Ok(None);
-            };
-
+        fn random_distribution_list(
+            &self,
+            id: DistributionListId,
+            members: HashSet<ThreemaId>,
+        ) -> DistributionList {
             let mut random_number_generator = self.random_number_generator.lock_unwrap();
-            Ok(Some(DistributionList {
+            DistributionList {
                 identity: id,
                 name: random_number_generator.random_string(10..20),
                 created_at: random_number_generator.generate(),
@@ -343,17 +375,78 @@ mod provider {
                 members,
                 conversation_category: protobuf::d2d_sync::ConversationCategory::Default,
                 conversation_visibility: protobuf::d2d_sync::ConversationVisibility::Normal,
-            }))
+            }
+        }
+    }
+    impl DistributionListProvider for CreateDistributionListProvider {
+        fn add(&mut self, _distribution_lists: Vec<DistributionList>) -> Result<(), ProviderError> {
+            unimplemented!("Not needed for backup create");
+        }
+
+        fn get(&self, id: DistributionListId) -> Result<Option<DistributionList>, ProviderError> {
+            let distribution_lists = self.distribution_lists.lock_unwrap();
+            let Some(members) = distribution_lists.get(&id) else {
+                return Ok(None);
+            };
+            Ok(Some(self.random_distribution_list(id, members.clone())))
         }
 
         fn get_ids(&self) -> Result<HashSet<DistributionListId>, ProviderError> {
             Ok(self.distribution_lists.lock_unwrap().keys().copied().collect())
         }
+
+        fn get_iterator(
+            &self,
+        ) -> Result<Box<dyn BatchIterator<DistributionList> + Send + Sync>, ProviderError> {
+            let distribution_lists = self.distribution_lists.lock_unwrap();
+            let distribution_lists = distribution_lists
+                .iter()
+                .map(|distribution_list| {
+                    self.random_distribution_list(*distribution_list.0, distribution_list.1.clone())
+                })
+                .collect::<Vec<_>>();
+            Ok(Box::new(CreateBatchIterator::<
+                _,
+                { Self::DISTRIBUTION_LISTS_PER_BATCH },
+            >(distribution_lists.into_iter())))
+        }
     }
 
     pub(super) struct CreateGroupProvider {
         pub(super) random_number_generator: Arc<Mutex<RandomNumberGenerator>>,
-        pub(super) groups: Arc<Mutex<BTreeMap<GroupIdentity, HashSet<ThreemaId>>>>,
+        pub(super) groups: Arc<Mutex<HashMap<GroupIdentity, HashSet<ThreemaId>>>>,
+    }
+    impl CreateGroupProvider {
+        const GROUPS_PER_BATCH: usize = 512;
+
+        fn random_group(
+            &self,
+            identity: GroupIdentity,
+            members: HashSet<ThreemaId>,
+        ) -> GroupWithProfilePicture {
+            let mut random_number_generator = self.random_number_generator.lock_unwrap();
+            GroupWithProfilePicture {
+                group: Group {
+                    identity,
+                    name: random_number_generator.random_string(10..20),
+                    created_at: random_number_generator.generate(),
+                    last_update_at: random_number_generator.random_optional_u64(),
+                    user_state: protobuf::d2d_sync::group::UserState::Member,
+                    members,
+                    notification_trigger_policy_override: None,
+                    conversation_category: protobuf::d2d_sync::ConversationCategory::Default,
+                    conversation_visibility: protobuf::d2d_sync::ConversationVisibility::Normal,
+                },
+                profile_picture: if random_number_generator.generate() {
+                    Some(ProfilePicture {
+                        media_type: ProfilePictureMediaType::Jpeg,
+                        data: random_number_generator.random_bytes(PROFILE_PICTURE_BYTE_LENGTH),
+                    })
+                } else {
+                    None
+                },
+            }
+        }
     }
     impl GroupProvider for CreateGroupProvider {
         fn add_with_profile_picture(
@@ -383,35 +476,28 @@ mod provider {
             Ok(self.groups.lock_unwrap().keys().copied().collect())
         }
 
+        fn get_iterator(
+            &self,
+        ) -> Result<Box<dyn BatchIterator<GroupWithProfilePicture> + Send + Sync>, ProviderError> {
+            let groups = self.groups.lock_unwrap();
+            let groups = groups
+                .iter()
+                .map(|group| self.random_group(*group.0, group.1.clone()))
+                .collect::<Vec<_>>();
+            Ok(Box::new(CreateBatchIterator::<_, { Self::GROUPS_PER_BATCH }>(
+                groups.into_iter(),
+            )))
+        }
+
         fn get_with_profile_picture(
             &self,
             identity: GroupIdentity,
         ) -> Result<Option<GroupWithProfilePicture>, ProviderError> {
-            let Some(members) = self.groups.lock_unwrap().get(&identity).cloned() else {
+            let groups = self.groups.lock_unwrap();
+            let Some(members) = groups.get(&identity) else {
                 return Ok(None);
             };
-            let mut random_number_generator = self.random_number_generator.lock_unwrap();
-            Ok(Some(GroupWithProfilePicture {
-                group: Group {
-                    identity,
-                    name: random_number_generator.random_string(10..20),
-                    created_at: random_number_generator.generate(),
-                    last_update_at: random_number_generator.random_optional_u64(),
-                    user_state: protobuf::d2d_sync::group::UserState::Member,
-                    members,
-                    notification_trigger_policy_override: None,
-                    conversation_category: protobuf::d2d_sync::ConversationCategory::Default,
-                    conversation_visibility: protobuf::d2d_sync::ConversationVisibility::Normal,
-                },
-                profile_picture: if random_number_generator.generate() {
-                    Some(ProfilePicture {
-                        media_type: ProfilePictureMediaType::Jpeg,
-                        data: random_number_generator.random_bytes(PROFILE_PICTURE_BYTE_LENGTH),
-                    })
-                } else {
-                    None
-                },
-            }))
+            Ok(Some(self.random_group(identity, members.clone())))
         }
 
         fn has(&self, _identity: GroupIdentity) -> Result<bool, ProviderError> {
@@ -430,9 +516,9 @@ mod provider {
     pub(super) struct CreateConversationProvider {
         pub(super) random_number_generator: Arc<Mutex<RandomNumberGenerator>>,
         pub(super) user_identity: ThreemaId,
-        pub(super) contacts: Arc<Mutex<BTreeMap<ThreemaId, protobuf::d2d_sync::contact::AcquaintanceLevel>>>,
-        pub(super) distribution_lists: Arc<Mutex<BTreeMap<DistributionListId, HashSet<ThreemaId>>>>,
-        pub(super) groups: Arc<Mutex<BTreeMap<GroupIdentity, HashSet<ThreemaId>>>>,
+        pub(super) contacts: Arc<Mutex<HashMap<ThreemaId, protobuf::d2d_sync::contact::AcquaintanceLevel>>>,
+        pub(super) distribution_lists: Arc<Mutex<HashMap<DistributionListId, HashSet<ThreemaId>>>>,
+        pub(super) groups: Arc<Mutex<HashMap<GroupIdentity, HashSet<ThreemaId>>>>,
 
         /// Pool of [`PollOpen`] messages, grouped by conversation.
         ///
@@ -806,32 +892,26 @@ mod provider {
         }
     }
 
-    pub(super) struct CreateCspNonceProvider {
-        pub(super) total_number_of_nonces: usize,
+    pub(super) struct CreateNonceProvider {
+        pub(super) nonces: Arc<Mutex<Vec<HashedNonce>>>,
     }
-    impl CreateCspNonceProvider {
-        const NONCES_PER_BATCH: usize = 1024;
+    impl CreateNonceProvider {
+        /// Amount of nonces yielded per [`BatchIterator::next`] call.
+        ///
+        /// Note: To balance function call overhead with memory pressure, a batch of about 1 MiB, i.e. 2^15
+        /// hashed nonces, is recommended.
+        const NONCES_PER_BATCH: usize = (1_usize << 20).strict_div(HashedNonce::LENGTH);
     }
-    impl NonceProvider for CreateCspNonceProvider {
+    impl NonceProvider for CreateNonceProvider {
         fn add_many(&mut self, _hashed_nonces: Vec<HashedNonce>) -> Result<(), ProviderError> {
             unimplemented!("Not needed for backup create");
         }
 
-        fn get_many(&self, batch_index: usize) -> Result<Vec<HashedNonce>, ProviderError> {
-            let mut nonces = Vec::with_capacity(Self::NONCES_PER_BATCH);
-
-            for nonce in batch_index.saturating_mul(Self::NONCES_PER_BATCH)
-                ..min(
-                    batch_index
-                        .saturating_add(1)
-                        .saturating_mul(Self::NONCES_PER_BATCH),
-                    self.total_number_of_nonces,
-                )
-            {
-                nonces.push(HashedNonce(concat_fixed_bytes!(nonce.to_le_bytes(), [0_u8; 24])));
-            }
-
-            Ok(nonces)
+        fn get_iterator(&self) -> Result<Box<dyn BatchIterator<HashedNonce> + Send + Sync>, ProviderError> {
+            let csp_nonces = self.nonces.lock_unwrap();
+            Ok(Box::new(CreateBatchIterator::<_, { Self::NONCES_PER_BATCH }>(
+                csp_nonces.clone().into_iter(),
+            )))
         }
 
         fn has(&self, _hashed_nonce: &HashedNonce) -> Result<bool, ProviderError> {
@@ -842,8 +922,8 @@ mod provider {
     pub(super) struct CreatePollProvider {
         pub(super) random_number_generator: Arc<Mutex<RandomNumberGenerator>>,
         pub(super) user_identity: ThreemaId,
-        pub(super) contacts: Arc<Mutex<BTreeMap<ThreemaId, protobuf::d2d_sync::contact::AcquaintanceLevel>>>,
-        pub(super) groups: Arc<Mutex<BTreeMap<GroupIdentity, HashSet<ThreemaId>>>>,
+        pub(super) contacts: Arc<Mutex<HashMap<ThreemaId, protobuf::d2d_sync::contact::AcquaintanceLevel>>>,
+        pub(super) groups: Arc<Mutex<HashMap<GroupIdentity, HashSet<ThreemaId>>>>,
         /// Registry of generated [`PollOpen`] messages, grouped by their conversation.
         ///
         /// Shared with [`BackupConversationProvider`] so that poll-open/poll-close messages can
@@ -914,9 +994,11 @@ mod provider {
             {
                 ConversationId::Group(group_identity)
             } else {
-                let peer =
-                    CreateContactProvider::random_contact(&self.random_number_generator, &self.contacts)
-                        .expect("There must be at least one contact for polls");
+                let peer = CreateContactProvider::choose_random_contact(
+                    &self.random_number_generator,
+                    &self.contacts,
+                )
+                .expect("There must be at least one contact for polls");
                 ConversationId::Contact(peer)
             }
         }
@@ -1112,11 +1194,15 @@ mod provider {
 
         user_identity: ThreemaId,
 
-        contacts: Arc<Mutex<BTreeMap<ThreemaId, protobuf::d2d_sync::contact::AcquaintanceLevel>>>,
+        contacts: Arc<Mutex<HashMap<ThreemaId, protobuf::d2d_sync::contact::AcquaintanceLevel>>>,
 
-        distribution_lists: Arc<Mutex<BTreeMap<DistributionListId, HashSet<ThreemaId>>>>,
+        distribution_lists: Arc<Mutex<HashMap<DistributionListId, HashSet<ThreemaId>>>>,
 
-        groups: Arc<Mutex<BTreeMap<GroupIdentity, HashSet<ThreemaId>>>>,
+        groups: Arc<Mutex<HashMap<GroupIdentity, HashSet<ThreemaId>>>>,
+
+        csp_nonces: Arc<Mutex<Vec<HashedNonce>>>,
+
+        d2d_nonces: Arc<Mutex<Vec<HashedNonce>>>,
 
         /// Shared registry of generated [`PollOpen`] messages, keyed by conversation.
         /// Filled by the poll provider and read by the conversation provider so poll
@@ -1141,12 +1227,16 @@ mod provider {
                 &contacts.keys().copied().collect::<Vec<_>>(),
                 parameters.groups,
             );
+            let csp_nonces = Self::generate_nonces(&mut random_number_generator, parameters.csp_nonces);
+            let d2d_nonces = Self::generate_nonces(&mut random_number_generator, parameters.d2d_nonces);
             let example_data_provider = Self {
                 random_number_generator: Arc::new(Mutex::new(random_number_generator)),
                 user_identity,
                 contacts: Arc::new(Mutex::new(contacts)),
                 groups: Arc::new(Mutex::new(groups)),
                 distribution_lists: Arc::new(Mutex::new(distribution_lists)),
+                csp_nonces: Arc::new(Mutex::new(csp_nonces)),
+                d2d_nonces: Arc::new(Mutex::new(d2d_nonces)),
                 poll_opens: Arc::new(Mutex::new(HashMap::new())),
                 parameters,
             };
@@ -1162,7 +1252,7 @@ mod provider {
         fn generate_contacts(
             random_number_generator: &mut RandomNumberGenerator,
             number: usize,
-        ) -> anyhow::Result<BTreeMap<ThreemaId, protobuf::d2d_sync::contact::AcquaintanceLevel>> {
+        ) -> anyhow::Result<HashMap<ThreemaId, protobuf::d2d_sync::contact::AcquaintanceLevel>> {
             (0..number)
                 .map(|index| {
                     Ok((
@@ -1182,10 +1272,10 @@ mod provider {
             random_number_generator: &mut RandomNumberGenerator,
             contacts: &[ThreemaId],
             number: usize,
-        ) -> BTreeMap<DistributionListId, HashSet<ThreemaId>> {
+        ) -> HashMap<DistributionListId, HashSet<ThreemaId>> {
             if contacts.is_empty() {
                 warn!("Cannot generate a distribution list without any contacts");
-                return BTreeMap::new();
+                return HashMap::new();
             }
             (0..number)
                 .map(|index| {
@@ -1204,7 +1294,7 @@ mod provider {
             user_identity: ThreemaId,
             contacts: &[ThreemaId],
             number: usize,
-        ) -> BTreeMap<GroupIdentity, HashSet<ThreemaId>> {
+        ) -> HashMap<GroupIdentity, HashSet<ThreemaId>> {
             (0..number)
                 .map(|index| {
                     let creator = if index.is_multiple_of(2) {
@@ -1229,6 +1319,19 @@ mod provider {
                     )
                 })
                 .collect()
+        }
+
+        fn generate_nonces(
+            random_number_generator: &mut RandomNumberGenerator,
+            number: usize,
+        ) -> Vec<HashedNonce> {
+            iter::repeat_with(|| {
+                random_number_generator
+                    .random_fixed_length_bytes::<{ HashedNonce::LENGTH }>()
+                    .into()
+            })
+            .take(number)
+            .collect()
         }
 
         #[expect(clippy::unused_self, reason = "Follow pattern")]
@@ -1263,9 +1366,15 @@ mod provider {
             }
         }
 
-        pub(super) fn csp_nonce_provider(&self) -> CreateCspNonceProvider {
-            CreateCspNonceProvider {
-                total_number_of_nonces: self.parameters.csp_nonces,
+        pub(super) fn csp_nonce_provider(&self) -> CreateNonceProvider {
+            CreateNonceProvider {
+                nonces: Arc::clone(&self.csp_nonces),
+            }
+        }
+
+        pub(super) fn d2d_nonce_provider(&self) -> CreateNonceProvider {
+            CreateNonceProvider {
+                nonces: Arc::clone(&self.d2d_nonces),
             }
         }
 
@@ -1298,7 +1407,7 @@ mod provider {
 }
 
 /// The parameters defining the amount of instances of each type.
-#[derive(Debug, Args)]
+#[derive(Debug, Args, Clone)]
 pub struct BackupCreateParameters {
     /// Number of contacts.
     #[arg(long, default_value_t = 0)]
@@ -1332,7 +1441,7 @@ pub struct BackupCreateParameters {
     #[arg(long, default_value_t = 0)]
     csp_nonces: usize,
 
-    /// Number of D2M nonces.
+    /// Number of D2D nonces.
     #[arg(long, default_value_t = 0)]
     d2d_nonces: usize,
 }
@@ -1421,6 +1530,7 @@ impl ExampleBackupCreator {
                     distribution_lists: Arc::new(Mutex::new(database.distribution_list_provider())),
                     conversations: Arc::new(Mutex::new(database.conversation_provider())),
                     csp_nonces: Arc::new(Mutex::new(database.csp_nonce_provider())),
+                    d2d_nonces: Arc::new(Mutex::new(database.d2d_nonce_provider())),
                     settings: Arc::new(Mutex::new(database.settings_provider())),
                     polls: Arc::new(Mutex::new(database.poll_provider())),
                 },

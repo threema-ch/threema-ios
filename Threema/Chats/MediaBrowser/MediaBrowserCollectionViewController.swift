@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import ThreemaMacros
 
 protocol MediaBrowserTapDelegate: AnyObject {
@@ -6,7 +7,20 @@ protocol MediaBrowserTapDelegate: AnyObject {
     func selectionChanged()
 }
 
-/// View controller for the grid and the list collection views
+/// Selection of the grid and the lists, used for the selection toolbar
+protocol MediaBrowserSelectableView: UICollectionView {
+    var allSelected: Bool { get }
+    var selectedCount: Int { get }
+    var totalCount: Int { get }
+    var selectedObjectIDs: [NSManagedObjectID] { get }
+
+    func startSelection()
+    func cancelSelection()
+    func selectAll()
+    func deselectAll()
+}
+
+/// View controller for the grid and the file list collection views
 final class MediaBrowserCollectionViewController: UIViewController, MediaBrowserTapDelegate {
     
     // MARK: - Types
@@ -31,11 +45,15 @@ final class MediaBrowserCollectionViewController: UIViewController, MediaBrowser
     
     // MARK: - Private properties
 
-    private let mediaManager: MediaBrowserMediaManager
+    private let mediaManager: MediaBrowserItemManager
+    private let makeFilesManager: () -> MediaBrowserItemManager
     private let onSelectMediaItem: (NSManagedObjectID) -> Void
     private let onClose: () -> Void
+    /// Checked on use, the MDM policy can change while the browser is open
+    private let isShareMediaDisabled: () -> Bool
 
-    private var hasScrolledToInitialPosition = false
+    /// Grid and file list start at their end, each the first time it is shown
+    private var segmentsScrolledToEnd = Set<Segments>()
     
     // MARK: - Subviews
     
@@ -197,32 +215,47 @@ final class MediaBrowserCollectionViewController: UIViewController, MediaBrowser
         gridCollectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
     ]
     
-    private lazy var listCollectionView: UIView = {
-        let list = MediaBrowserListCollectionView()
-        list.backgroundColor = .blue
+    /// Created on first use, so files are only fetched if the segment is shown
+    private lazy var filesManager = makeFilesManager()
+
+    private lazy var fileListCollectionView: MediaBrowserFileListCollectionView = {
+        let fileList = MediaBrowserFileListCollectionView(
+            filesManager: filesManager,
+            tapDelegate: self
+        )
         
-        list.translatesAutoresizingMaskIntoConstraints = false
+        fileList.translatesAutoresizingMaskIntoConstraints = false
         
-        return list
+        return fileList
     }()
     
-    private lazy var listConstraints: [NSLayoutConstraint] = [
-        listCollectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-        listCollectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-        listCollectionView.topAnchor.constraint(equalTo: view.topAnchor),
-        listCollectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+    private lazy var fileListConstraints: [NSLayoutConstraint] = [
+        fileListCollectionView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+        fileListCollectionView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+        fileListCollectionView.topAnchor.constraint(equalTo: view.topAnchor),
+        fileListCollectionView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
     ]
     
     // MARK: - Lifecycle
     
+    /// - Parameters:
+    ///   - mediaManager: Manager of the media shown in the grid
+    ///   - makeFilesManager: Creates the manager of the files shown in the file list, called when it is first shown
+    ///   - onSelectMediaItem: Called when a media item in the grid is tapped
+    ///   - onClose: Called when the close button is tapped
+    ///   - isShareMediaDisabled: Whether MDM disables sharing media, previews pass a value as they cannot set up MDM
     init(
-        mediaManager: MediaBrowserMediaManager,
+        mediaManager: MediaBrowserItemManager,
+        makeFilesManager: @escaping () -> MediaBrowserItemManager,
         onSelectMediaItem: @escaping (NSManagedObjectID) -> Void,
-        onClose: @escaping () -> Void
+        onClose: @escaping () -> Void,
+        isShareMediaDisabled: @escaping () -> Bool = { MDMSetup().disableShareMedia() }
     ) {
         self.mediaManager = mediaManager
+        self.makeFilesManager = makeFilesManager
         self.onSelectMediaItem = onSelectMediaItem
         self.onClose = onClose
+        self.isShareMediaDisabled = isShareMediaDisabled
         
         super.init(nibName: nil, bundle: nil)
         
@@ -251,19 +284,42 @@ final class MediaBrowserCollectionViewController: UIViewController, MediaBrowser
             additionalSafeAreaInsets.top = barHeight
         }
 
-        // We start at the end of the grid with the number of media. Only in the window all insets are known.
-        guard !hasScrolledToInitialPosition,
-              view.window != nil,
-              gridCollectionView.contentSize.height > 0 else {
+        scrollToEndIfFirstShown()
+    }
+
+    /// We start at the end of the grid or file list with the number of items. Only in the window all insets are known.
+    private func scrollToEndIfFirstShown() {
+        let segment = selectedSegment
+        let collectionView = shownView
+        guard !segmentsScrolledToEnd.contains(segment), view.window != nil else {
             return
         }
-        hasScrolledToInitialPosition = true
 
-        // Headers and footer have estimated heights, the content height must be final
-        gridCollectionView.layoutIfNeeded()
-        let insets = gridCollectionView.adjustedContentInset
-        let endOffset = gridCollectionView.contentSize.height + insets.bottom - gridCollectionView.bounds.height
-        gridCollectionView.contentOffset.y = max(endOffset, -insets.top)
+        // A newly shown file list is not laid out yet, and headers and footer have estimated heights. The content
+        // height must be final.
+        collectionView.layoutIfNeeded()
+        guard collectionView.contentSize.height > 0 else {
+            return
+        }
+        segmentsScrolledToEnd.insert(segment)
+
+        // Rows of the file list only get their real height when laid out, scrolling to the last item lays out the
+        // rows at the end. The footer is below it.
+        if let lastSection = (0..<collectionView.numberOfSections).last(where: {
+            collectionView.numberOfItems(inSection: $0) > 0
+        }) {
+            let lastItem = collectionView.numberOfItems(inSection: lastSection) - 1
+            collectionView.scrollToItem(
+                at: IndexPath(item: lastItem, section: lastSection),
+                at: .bottom,
+                animated: false
+            )
+            collectionView.layoutIfNeeded()
+        }
+
+        let insets = collectionView.adjustedContentInset
+        let endOffset = collectionView.contentSize.height + insets.bottom - collectionView.bounds.height
+        collectionView.contentOffset.y = max(endOffset, -insets.top)
     }
     
     // MARK: - Layout
@@ -291,7 +347,7 @@ final class MediaBrowserCollectionViewController: UIViewController, MediaBrowser
         NSLayoutConstraint.activate(selectionToolbarConstraints)
         
         var items: [UIBarButtonItem] = [deleteButton, spacer]
-        if !MDMSetup().disableShareMedia() {
+        if !isShareMediaDisabled() {
             items.append(shareButton)
         }
         selectionToolbar.setItems(items, animated: false)
@@ -306,6 +362,7 @@ final class MediaBrowserCollectionViewController: UIViewController, MediaBrowser
     private func showGrid() {
         view.insertSubview(gridCollectionView, at: 0)
         NSLayoutConstraint.activate(gridConstraints)
+        updateScrollEdgeInteraction(for: gridCollectionView)
     }
     
     private func hideGrid() {
@@ -313,32 +370,68 @@ final class MediaBrowserCollectionViewController: UIViewController, MediaBrowser
         gridCollectionView.removeFromSuperview()
     }
     
-    private func showList() {
-        view.insertSubview(listCollectionView, at: 0)
-        NSLayoutConstraint.activate(listConstraints)
+    private func showFileList() {
+        view.insertSubview(fileListCollectionView, at: 0)
+        NSLayoutConstraint.activate(fileListConstraints)
+        updateScrollEdgeInteraction(for: fileListCollectionView)
+        // Scrolls the file list to its end on the first show
+        view.setNeedsLayout()
     }
     
-    private func hideList() {
-        listCollectionView.removeFromSuperview()
+    private func hideFileList() {
+        fileListCollectionView.cancelSelection()
+        fileListCollectionView.removeFromSuperview()
+    }
+
+    private var selectedSegment: Segments {
+        Segments(rawValue: segmentedControl.selectedSegmentIndex) ?? .media
+    }
+
+    private var shownView: any MediaBrowserSelectableView {
+        switch selectedSegment {
+        case .media:
+            gridCollectionView
+        case .files:
+            fileListCollectionView
+        }
+    }
+
+    private var shownManager: MediaBrowserItemManager {
+        switch selectedSegment {
+        case .media:
+            mediaManager
+        case .files:
+            filesManager
+        }
+    }
+
+    /// The navigation bar and the scroll edge effect of the row follow the shown collection view
+    private func updateScrollEdgeInteraction(for scrollView: UIScrollView) {
+        // Otherwise the navigation bar keeps tracking the first collection view UIKit found, the grid
+        setContentScrollView(scrollView, for: .top)
+
+        guard #available(iOS 26.0, *) else {
+            return
+        }
+
+        for case let interaction as UIScrollEdgeElementContainerInteraction in segmentedControlBar.interactions {
+            interaction.scrollView = scrollView
+        }
     }
     
     // MARK: - Actions
     
     @objc private func segmentChanged() {
-        guard let selectedCase = Segments(rawValue: segmentedControl.selectedSegmentIndex) else {
-            return
-        }
-        
         cancelSelection()
         
-        switch selectedCase {
+        switch selectedSegment {
         case .media:
-            hideList()
+            hideFileList()
             showGrid()
             
         case .files:
             hideGrid()
-            showList()
+            showFileList()
         }
     }
     
@@ -347,7 +440,7 @@ final class MediaBrowserCollectionViewController: UIViewController, MediaBrowser
     }
     
     @objc private func didTapShare() {
-        guard !MDMSetup().disableShareMedia() else {
+        guard !isShareMediaDisabled() else {
             return
         }
 
@@ -360,8 +453,8 @@ final class MediaBrowserCollectionViewController: UIViewController, MediaBrowser
                 return
             }
             
-            await mediaManager.shareMessages(
-                with: gridCollectionView.selectedObjectIDs,
+            await shownManager.shareMessages(
+                with: shownView.selectedObjectIDs,
                 source: shareButton,
                 presentationController: self
             )
@@ -381,7 +474,7 @@ final class MediaBrowserCollectionViewController: UIViewController, MediaBrowser
                 return
             }
                 
-            mediaManager.deleteMessages(with: gridCollectionView.selectedObjectIDs)
+            shownManager.deleteMessages(with: shownView.selectedObjectIDs)
             cancelSelection()
         }
     }
@@ -389,10 +482,6 @@ final class MediaBrowserCollectionViewController: UIViewController, MediaBrowser
     // MARK: - Selection
     
     @objc private func startSelection() {
-        guard let selectedCase = Segments(rawValue: segmentedControl.selectedSegmentIndex) else {
-            return
-        }
-        
         selectionChanged()
 
         UIView.animate(withDuration: Configuration.navigationBarAnimationDuration) { [weak self] in
@@ -405,26 +494,11 @@ final class MediaBrowserCollectionViewController: UIViewController, MediaBrowser
             selectionToolbar.isHidden = false
             
         } completion: { [weak self] _ in
-            guard let self else {
-                return
-            }
-            
-            switch selectedCase {
-            case .media:
-                gridCollectionView.startSelection()
-                
-            case .files:
-                // TODO:
-                return
-            }
+            self?.shownView.startSelection()
         }
     }
     
     @objc private func cancelSelection() {
-        guard let selectedCase = Segments(rawValue: segmentedControl.selectedSegmentIndex) else {
-            return
-        }
-        
         UIView.animate(withDuration: Configuration.navigationBarAnimationDuration) { [weak self] in
             guard let self else {
                 return
@@ -435,38 +509,16 @@ final class MediaBrowserCollectionViewController: UIViewController, MediaBrowser
             selectionToolbar.isHidden = true
             
         } completion: { [weak self] _ in
-            guard let self else {
-                return
-            }
-            
-            switch selectedCase {
-            case .media:
-                gridCollectionView.cancelSelection()
-
-            case .files:
-                // TODO:
-                return
-            }
+            self?.shownView.cancelSelection()
         }
     }
     
     @objc private func selectAllTapped() {
-        guard let selectedCase = Segments(rawValue: segmentedControl.selectedSegmentIndex) else {
-            return
+        if shownView.allSelected {
+            shownView.deselectAll()
         }
-        
-        switch selectedCase {
-        case .media:
-            if gridCollectionView.allSelected {
-                gridCollectionView.deselectAll()
-            }
-            else {
-                gridCollectionView.selectAll()
-            }
-            
-        case .files:
-            // TODO:
-            break
+        else {
+            shownView.selectAll()
         }
         
         selectionChanged()
@@ -475,26 +527,13 @@ final class MediaBrowserCollectionViewController: UIViewController, MediaBrowser
     // MARK: - MediaBrowserTapDelegate
     
     func selectionChanged() {
-        guard let selectedCase = Segments(rawValue: segmentedControl.selectedSegmentIndex) else {
-            return
-        }
-        
-        let allSelected: Bool
-        let selectedCount: Int
-        switch selectedCase {
-        case .media:
-            allSelected = gridCollectionView.allSelected
-            selectedCount = gridCollectionView.selectedCount
-
-        case .files:
-            // TODO:
-            return
-        }
+        let allSelected = shownView.allSelected
+        let selectedCount = shownView.selectedCount
 
         selectionCountLabel.text = String.localizedStringWithFormat(
             #localize("media_browser_selection_count"),
             selectedCount,
-            gridCollectionView.totalCount
+            shownView.totalCount
         )
         
         if selectedCount == 0 {
@@ -516,34 +555,53 @@ final class MediaBrowserCollectionViewController: UIViewController, MediaBrowser
     }
     
     func didTap(message objectID: NSManagedObjectID) {
-        guard let message = mediaManager.fileMessageEntity(for: objectID) else {
+        let segment = selectedSegment
+        let manager = shownManager
+
+        // Not only file messages, the grid also shows legacy image and video messages
+        guard let message = manager.message(for: objectID, as: FileMessageProvider.self) else {
             return
         }
         
-        // Several items can be downloaded quickly in the grid, the pager is only opened for downloaded items or to
-        // explain missing data
+        // Several items can be downloaded quickly, the pager is only opened for downloaded media or to explain missing
+        // data
         switch message.blobDisplayState {
         case .remote:
-            mediaManager.download(objectID)
+            manager.download(objectID)
             
         case .processed, .pending, .uploading, .uploaded, .sendingError:
             if case .outgoing(.pendingDownload) = message.dataState {
-                mediaManager.download(objectID)
+                manager.download(objectID)
                 return
             }
             
-            presentFullScreenView(for: objectID)
+            switch segment {
+            case .media:
+                onSelectMediaItem(objectID)
+            case .files:
+                presentFilePreview(for: message)
+            }
             
         case .downloading:
-            mediaManager.cancelDownload(objectID)
+            manager.cancelDownload(objectID)
             
         case .dataDeleted, .fileNotFound:
-            presentFullScreenView(for: objectID)
+            // The pager only shows media, the file row already shows the state
+            if segment == .media {
+                onSelectMediaItem(objectID)
+            }
         }
     }
-    
-    private func presentFullScreenView(for objectID: NSManagedObjectID) {
-        onSelectMediaItem(objectID)
+
+    /// Same preview as in the chat
+    private func presentFilePreview(for message: FileMessageProvider) {
+        guard let fileMessageEntity = message as? FileMessageEntity else {
+            return
+        }
+
+        let controller = UIHostingController(rootView: FileMessagePreviewView(fileMessageEntity: fileMessageEntity))
+        controller.modalPresentationStyle = .overFullScreen
+        present(controller, animated: true)
     }
 
     // MARK: - Zoom transition
@@ -555,3 +613,35 @@ final class MediaBrowserCollectionViewController: UIViewController, MediaBrowser
         return gridCollectionView.visibleCell(for: objectID) as? MediaBrowserGridCollectionViewCell
     }
 }
+
+// MARK: - Preview
+
+#if DEBUG
+
+    #Preview {
+        let previewData = MediaBrowserPreviewData()
+        let mediaManager = previewData.makeItemManager(kind: .media)
+        let navigationController = UINavigationController()
+        navigationController.viewControllers = [
+            MediaBrowserCollectionViewController(
+                mediaManager: mediaManager,
+                makeFilesManager: {
+                    previewData.makeItemManager(kind: .files)
+                },
+                onSelectMediaItem: { [weak navigationController] objectID in
+                    let pageViewController = MediaBrowserPageViewController(
+                        mediaManager: mediaManager,
+                        objectID: objectID,
+                        onClose: { },
+                        isShareMediaDisabled: { false }
+                    )
+                    navigationController?.pushViewController(pageViewController, animated: true)
+                },
+                onClose: { },
+                isShareMediaDisabled: { false }
+            ),
+        ]
+        return navigationController
+    }
+
+#endif

@@ -33,8 +33,7 @@ use crate::{
 #[cfg_attr(
     feature = "wasm",
     derive(tsify::Tsify, serde::Deserialize),
-    serde(rename_all = "camelCase"),
-    tsify(from_wasm_abi)
+    serde(rename_all = "camelCase")
 )]
 pub struct WorkCredentials {
     /// Work username.
@@ -69,8 +68,7 @@ impl WorkCredentials {
 #[cfg_attr(
     feature = "wasm",
     derive(tsify::Tsify, serde::Deserialize),
-    serde(rename_all = "kebab-case"),
-    tsify(from_wasm_abi)
+    serde(rename_all = "kebab-case")
 )]
 pub enum WorkFlavor {
     /// (Normal) Work application.
@@ -86,8 +84,7 @@ pub enum WorkFlavor {
 #[cfg_attr(
     feature = "wasm",
     derive(tsify::Tsify, serde::Deserialize),
-    serde(rename_all = "camelCase"),
-    tsify(from_wasm_abi)
+    serde(rename_all = "camelCase")
 )]
 pub struct WorkContext {
     /// Work variant credentials.
@@ -108,8 +105,7 @@ pub struct WorkContext {
         content = "value",
         rename_all = "kebab-case",
         rename_all_fields = "camelCase"
-    ),
-    tsify(from_wasm_abi)
+    )
 )]
 pub enum Flavor {
     /// Consumer application.
@@ -493,8 +489,7 @@ mod device_group_id_and_blob_id_template_url {
 #[cfg_attr(
     feature = "wasm",
     derive(tsify::Tsify, serde::Deserialize),
-    serde(rename_all = "camelCase"),
-    tsify(from_wasm_abi)
+    serde(rename_all = "camelCase")
 )]
 pub struct ChatServerAddress {
     /// Hostname of the chat server.
@@ -777,11 +772,7 @@ impl TryFrom<String> for url_type {
 /// Version of an OnPrem configuration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::EnumString)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
-#[cfg_attr(
-    feature = "wasm",
-    derive(tsify::Tsify, serde::Deserialize),
-    tsify(from_wasm_abi)
-)]
+#[cfg_attr(feature = "wasm", derive(tsify::Tsify, serde::Deserialize))]
 pub enum OnPremConfigVersion {
     /// Initial version... kinda. Historically, backwards compatible changes have not triggered a minor
     /// version bump.

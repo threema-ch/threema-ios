@@ -52,52 +52,6 @@ final class EntityManagerExtensionTests: XCTestCase {
         )
     }
 
-    func testGetOrCreateContactIfExistsInMainDBContext() throws {
-        let expectedIdentity = "ECHOECHO"
-        let expectedPublicKey = BytesUtility.generatePublicKey()
-
-        // Delayed insert of the contact within main context.
-        // The goal is that the contact is not present in the private but in the main DB context!
-        DispatchQueue.main.asyncAfter(deadline: .now() + .nanoseconds(180_000)) {
-            self.testDatabase.preparer.save {
-                self.testDatabase.preparer.createContact(publicKey: expectedPublicKey, identity: expectedIdentity)
-            }
-        }
-
-        var contactEntity: ContactEntity?
-
-        let expect = expectation(description: "Get or create contact")
-
-        DispatchQueue.global().async {
-            contactEntity = try? self.testDatabase.backgroundEntityManager.getOrCreateContact(
-                identity: expectedIdentity,
-                publicKey: expectedPublicKey,
-                sortOrderFirstName: true
-            )
-
-            expect.fulfill()
-        }
-
-        wait(for: [expect], timeout: 1)
-
-        XCTAssertNotNil(contactEntity)
-
-        XCTExpectFailure("That test can fail because of timing problem, see delayed insert", options: .nonStrict()) {
-            XCTAssertTrue(
-                ddLoggerMock
-                    .exists(message: "Looking for the contact entity \(expectedIdentity) on main DB context")
-            )
-            XCTAssertTrue(
-                ddLoggerMock
-                    .exists(message: "Apply contact entity \(expectedIdentity) to current DB context")
-            )
-            XCTAssertTrue(
-                ddLoggerMock
-                    .exists(message: "Creating new contact with identity \(expectedIdentity) already exists")
-            )
-        }
-    }
-
     func testGetOrCreateMessageIfNotExists() throws {
         let expectedIdentity = "ECHOECHO"
 
@@ -138,84 +92,6 @@ final class EntityManagerExtensionTests: XCTestCase {
                     message: "Looking for the message \(expectedAbstractMessage.messageID.hexString) on main DB context"
                 )
         )
-    }
-
-    func testGetOrCreateMessageIfExistsInMainDBContext() throws {
-        let expectedIdentity = "ECHOECHO"
-
-        let expectedAbstractMessage = BoxTextMessage()
-        expectedAbstractMessage.fromIdentity = expectedIdentity
-        expectedAbstractMessage.toIdentity = expectedIdentity
-        expectedAbstractMessage.text = "Bla"
-
-        testDatabase.backgroundPreparer.save {
-            let contactEntity = testDatabase.backgroundPreparer.createContact(identity: expectedIdentity)
-            testDatabase.backgroundPreparer.createConversation(contactEntity: contactEntity)
-        }
-
-        // Delayed insert of the message within main context.
-        // The goal is that the message is not present in the private but in the main DB context!
-        DispatchQueue.main.asyncAfter(deadline: .now() + .nanoseconds(11_968_000)) {
-            self.testDatabase.preparer.save {
-                let conversationEntity = self.testDatabase.entityManager.entityFetcher
-                    .conversationEntity(for: expectedIdentity) as! ConversationEntity
-                let contactEntity = self.testDatabase.entityManager.entityFetcher.contactEntity(for: expectedIdentity)
-
-                self.testDatabase.preparer.createTextMessage(
-                    conversation: conversationEntity,
-                    delivered: false,
-                    id: expectedAbstractMessage.messageID,
-                    isOwn: false,
-                    sender: contactEntity,
-                    remoteSentDate: nil
-                )
-            }
-        }
-
-        var textMessageEntity: TextMessageEntity?
-
-        let expect = expectation(description: "Get or create message")
-
-        DispatchQueue.global().async {
-            do {
-                let conversationEntity = self.testDatabase.backgroundEntityManager.entityFetcher
-                    .conversationEntity(for: expectedIdentity) as! ConversationEntity
-                let contactEntity = self.testDatabase.backgroundEntityManager.entityFetcher
-                    .contactEntity(for: expectedIdentity)
-
-                textMessageEntity = try self.testDatabase.backgroundEntityManager.getOrCreateMessage(
-                    for: expectedAbstractMessage,
-                    sender: contactEntity,
-                    conversation: conversationEntity,
-                    thumbnail: nil,
-                    myIdentity: MyIdentityStoreMock().identity
-                ) as? TextMessageEntity
-            }
-            catch {
-                XCTFail(error.localizedDescription)
-            }
-
-            expect.fulfill()
-        }
-
-        wait(for: [expect], timeout: 1)
-
-        XCTAssertNotNil(textMessageEntity)
-
-        XCTExpectFailure("That test can fail because of timing problem, see delayed insert", options: .nonStrict()) {
-            XCTAssertTrue(
-                ddLoggerMock
-                    .exists(
-                        message: "Looking for the message \(expectedAbstractMessage.messageID.hexString) on main DB context"
-                    )
-            )
-            XCTAssertTrue(
-                ddLoggerMock
-                    .exists(
-                        message: "Apply message \(expectedAbstractMessage.messageID.hexString) to current DB context"
-                    )
-            )
-        }
     }
 
     func testExistingConversationSenderReceiverAndGetOrCreateMessageIfExists() {

@@ -50,13 +50,13 @@ class URLHandlerTests: XCTestCase {
         let expectedFromName = "ABCD EFGH"
 
         // Create contact for mocking
-        let entityManager = testDatabase.entityManager
-        testDatabase.preparer.createContact(
-            publicKey: Data([1]),
-            identity: expectedSenderIdentity,
-            nickname: expectedFromName
-        )
-        let contact = entityManager.entityFetcher.contactEntity(for: expectedSenderIdentity)
+        let contact: ContactEntity = testDatabase.preparer.save {
+            testDatabase.preparer.createContact(
+                publicKey: Data([1]),
+                identity: expectedSenderIdentity,
+                nickname: expectedFromName
+            )
+        }
         let contactStoreMock = ContactStoreMock(callOnCompletion: true, contact)
         let businessInjector = BusinessInjectorMock(
             contactStore: contactStoreMock,
@@ -126,13 +126,13 @@ class URLHandlerTests: XCTestCase {
         let expectedFromName = "ABCD EFGH"
 
         // Create contact for mocking
-        let entityManager = testDatabase.entityManager
-        testDatabase.preparer.createContact(
-            publicKey: Data([1]),
-            identity: expectedSenderIdentity,
-            nickname: expectedFromName
-        )
-        let contact = entityManager.entityFetcher.contactEntity(for: expectedSenderIdentity)
+        let contact: ContactEntity = testDatabase.preparer.save {
+            testDatabase.preparer.createContact(
+                publicKey: Data([1]),
+                identity: expectedSenderIdentity,
+                nickname: expectedFromName
+            )
+        }
         let contactStoreMock = ContactStoreMock(callOnCompletion: true, contact)
         let businessInjector = BusinessInjectorMock(
             contactStore: contactStoreMock,
@@ -173,13 +173,13 @@ class URLHandlerTests: XCTestCase {
         let expectedFromName = "ABCD EFGH"
 
         // Create contact for mocking
-        let entityManager = testDatabase.entityManager
-        testDatabase.preparer.createContact(
-            publicKey: Data([1]),
-            identity: expectedSenderIdentity,
-            nickname: expectedFromName
-        )
-        let contact = entityManager.entityFetcher.contactEntity(for: expectedSenderIdentity)
+        let contact: ContactEntity = testDatabase.preparer.save {
+            testDatabase.preparer.createContact(
+                publicKey: Data([1]),
+                identity: expectedSenderIdentity,
+                nickname: expectedFromName
+            )
+        }
         let contactStoreMock = ContactStoreMock(callOnCompletion: true, contact)
         let businessInjector = BusinessInjectorMock(
             contactStore: contactStoreMock,

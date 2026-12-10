@@ -35,9 +35,9 @@ struct CallSettingsView: View {
                         CallSoundSettingsView()
                             .environmentObject(settingsVM)
                     } label: {
-                        SettingsListItemView(
-                            cellTitle: #localize("settings_threema_calls_call_sound"),
-                            accessoryText: settingsVM.voIPSound == "threema_best" ? TargetManager.appName : BundleUtil
+                        LabeledContent(
+                            #localize("settings_threema_calls_call_sound"),
+                            value: settingsVM.voIPSound == "threema_best" ? TargetManager.appName : BundleUtil
                                 .localizedString(forKey: "sound_\(settingsVM.voIPSound)")
                         )
                     }
@@ -75,14 +75,10 @@ struct CallSettingsView: View {
                             VideoCallQualitySelectionView()
                                 .environmentObject(settingsVM)
                         } label: {
-                            HStack {
-                                Text(#localize("settings_threema_calls_video_quality_profile"))
-                                    .layoutPriority(1.0)
-                                Spacer()
-                                Text(CallsignalingProtocol.currentThreemaVideoCallQualitySettingTitle())
-                                    .multilineTextAlignment(.trailing)
-                                    .foregroundColor(.secondary)
-                            }
+                            LabeledContent(
+                                #localize("settings_threema_calls_video_quality_profile"),
+                                value: CallsignalingProtocol.currentThreemaVideoCallQualitySettingTitle()
+                            )
                         }
                     }
                 } header: {

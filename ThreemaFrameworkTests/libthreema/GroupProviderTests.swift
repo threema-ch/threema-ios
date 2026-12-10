@@ -4,6 +4,7 @@ import ThreemaEssentials
 import UIKit
 @testable @preconcurrency import ThreemaFramework
 
+@MainActor
 @Suite("Test libthreema GroupProvider")
 struct GroupProviderTests {
     @Test(arguments: [
@@ -87,6 +88,93 @@ struct GroupProviderTests {
 
         #expect(identities.count == 1)
         #expect(try identities.first == LibthreemaGroupIdentity(groupIdentity: groupIdentity))
+    }
+
+    private static let expectedGroupID = Data(repeating: 0x01, count: 8)
+
+    @Test("Tests the Iterator to get all distinct groups by ID and creator", arguments: [
+        ([ThreemaEssentials.GroupIdentity](), Int(0)),
+        ([
+            ThreemaEssentials.GroupIdentity(id: Self.expectedGroupID, creator: ThreemaIdentity("TESTID01")),
+        ], 1),
+        ([
+            ThreemaEssentials.GroupIdentity(id: Self.expectedGroupID, creator: ThreemaIdentity("TESTID01")),
+            ThreemaEssentials.GroupIdentity(id: Self.expectedGroupID, creator: ThreemaIdentity("TESTID01")),
+        ], 1),
+        ([
+            ThreemaEssentials.GroupIdentity(id: Self.expectedGroupID, creator: ThreemaIdentity("TESTID01")),
+            ThreemaEssentials.GroupIdentity(id: Self.expectedGroupID, creator: ThreemaIdentity("TESTERID")),
+        ], 2),
+        ([
+            ThreemaEssentials.GroupIdentity(id: BytesUtility.generateGroupID(), creator: ThreemaIdentity("TESTID01")),
+            ThreemaEssentials.GroupIdentity(id: BytesUtility.generateGroupID(), creator: ThreemaIdentity("TESTID02")),
+            ThreemaEssentials.GroupIdentity(id: BytesUtility.generateGroupID(), creator: ThreemaIdentity("TESTID03")),
+            ThreemaEssentials.GroupIdentity(id: BytesUtility.generateGroupID(), creator: ThreemaIdentity("TESTID04")),
+            ThreemaEssentials.GroupIdentity(id: BytesUtility.generateGroupID(), creator: ThreemaIdentity("TESTID05")),
+            ThreemaEssentials.GroupIdentity(id: BytesUtility.generateGroupID(), creator: ThreemaIdentity("TESTID06")),
+            ThreemaEssentials.GroupIdentity(id: BytesUtility.generateGroupID(), creator: ThreemaIdentity("TESTID07")),
+            ThreemaEssentials.GroupIdentity(id: BytesUtility.generateGroupID(), creator: ThreemaIdentity("TESTID08")),
+            ThreemaEssentials.GroupIdentity(id: BytesUtility.generateGroupID(), creator: ThreemaIdentity("TESTID09")),
+        ], 9),
+    ])
+    func getIterator(expectedIdentities: [ThreemaEssentials.GroupIdentity], expectedCountOfGroups: Int) async throws {
+        let (groupProvider, myIdentityStoreMock, testDatabase) = try makeSUT()
+
+        testDatabase.preparer.save {
+            for identity in expectedIdentities {
+                testDatabase.preparer.createGroup(
+                    groupID: identity.id,
+                    groupCreatorIdentity: identity.creator.rawValue,
+                    members: [],
+                    myIdentityStoreMock: myIdentityStoreMock
+                )
+            }
+        }
+
+        var groups: [GroupWithProfilePicture]?
+
+        let iterator = try groupProvider.getIterator()
+        while let result = try iterator.next() {
+            guard groups != nil else {
+                groups = result
+                continue
+            }
+
+            groups?.append(contentsOf: result)
+        }
+
+        if expectedCountOfGroups == 0 {
+            #expect(groups == nil)
+        }
+        else {
+            #expect(groups?.count == expectedCountOfGroups)
+            #expect(try expectedIdentities.contains(where: { identity in
+                try #require(groups).contains(
+                    where: { try $0.group.identity == LibthreemaGroupIdentity(groupIdentity: identity) }
+                )
+            }))
+        }
+    }
+
+    @Test("Test the iterator with invalid group creator ID")
+    func getIteratorWithInvalidID() async throws {
+        let invalidID = "INVALIDID"
+
+        let (groupProvider, myIdentityStoreMock, testDatabase) = try makeSUT()
+
+        testDatabase.preparer.save {
+            testDatabase.preparer.createGroup(
+                groupID: BytesUtility.generateGroupID(),
+                groupCreatorIdentity: invalidID,
+                members: [],
+                myIdentityStoreMock: myIdentityStoreMock
+            )
+        }
+
+        let iterator = try groupProvider.getIterator()
+        #expect(throws: ThreemaIdentityError.invalid(identity: invalidID)) {
+            _ = try iterator.next()
+        }
     }
 
     @Test func `getWithProfilePicture empty database`() throws {

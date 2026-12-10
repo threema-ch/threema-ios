@@ -107,9 +107,9 @@ struct NotificationSettingsView: View {
                         title: #localize("settings_notifications_push_sound")
                     )
                 } label: {
-                    SettingsListItemView(
-                        cellTitle: #localize("settings_notifications_push_sound"),
-                        accessoryText: settingsVM.pushSound == "received_message" ? TargetManager.appName : BundleUtil
+                    LabeledContent(
+                        #localize("settings_notifications_push_sound"),
+                        value: settingsVM.pushSound == "received_message" ? TargetManager.appName : BundleUtil
                             .localizedString(forKey: "sound_\(settingsVM.pushSound)")
                     )
                 }
@@ -120,9 +120,9 @@ struct NotificationSettingsView: View {
                         title: #localize("settings_notifications_push_groupsound")
                     )
                 } label: {
-                    SettingsListItemView(
-                        cellTitle: #localize("settings_notifications_push_groupsound"),
-                        accessoryText: settingsVM.pushGroupSound == "received_message" ? TargetManager
+                    LabeledContent(
+                        #localize("settings_notifications_push_groupsound"),
+                        value: settingsVM.pushGroupSound == "received_message" ? TargetManager
                             .appName : BundleUtil.localizedString(forKey: "sound_\(settingsVM.pushGroupSound)")
                     )
                 }
@@ -161,9 +161,9 @@ struct NotificationSettingsView: View {
                             DayPickerView()
                                 .environmentObject(settingsVM)
                         } label: {
-                            SettingsListItemView(
-                                cellTitle: #localize("settings_notifications_masterDnd_workingDays"),
-                                accessoryText: workingDaysSummary()
+                            LabeledContent(
+                                #localize("settings_notifications_masterDnd_workingDays"),
+                                value: workingDaysSummary()
                             )
                         }
                         DatePicker(

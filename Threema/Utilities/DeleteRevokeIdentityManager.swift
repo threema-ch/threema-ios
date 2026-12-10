@@ -27,7 +27,27 @@ public enum DeleteRevokeIdentityManager {
         
         KKPasscodeLock.shared().disablePasscode()
     }
-    
+
+    static func deleteLocalDataPreservingSetupFiles() {
+        // Files
+        UserDefaults.resetStandardUserDefaults()
+        removeItemsInAllDirectories(
+            preservingAppDataFiles: [
+                ".com.apple.mobile_container_manager.metadata.plist",
+            ]
+        )
+
+        // Keychain
+        do {
+            try KeychainManager.deleteAllItems()
+        }
+        catch {
+            DDLogError("Not all Keychain items could be deleted: \(error)")
+        }
+
+        KKPasscodeLock.shared().disablePasscode()
+    }
+
     static func deleteLocalData() async {
         // Stop RS monitoring to prevent any monitoring error crashing during deletion
         do {
@@ -154,5 +174,27 @@ public enum DeleteRevokeIdentityManager {
                 continuation.resume(throwing: error)
             }
         }
+    }
+
+    // MARK: - Helpers
+    
+    private static func removeItemsInAllDirectories(preservingAppDataFiles preservedFileNames: Set<String>) {
+        let fileUtility: any FileUtilityProtocol = FileUtility.shared
+
+        if let appDataItems = fileUtility.dir(at: fileUtility.appDataDirectory(appGroupID: AppGroup.groupID())) {
+            for item in appDataItems where !preservedFileNames.contains(item.lastPathComponent) {
+                fileUtility.deleteIfExists(at: item)
+            }
+        }
+
+        [
+            fileUtility.appDocumentsDirectory,
+            fileUtility.appCachesDirectory,
+            fileUtility.appTemporaryDirectory,
+        ]
+        .compactMap(\.self)
+        .forEach { fileUtility.removeItemsInDirectory(directoryURL: $0) }
+
+        DDLogNotice("Deleted items in all directories, except \(preservedFileNames.sorted())")
     }
 }

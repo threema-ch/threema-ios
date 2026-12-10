@@ -14,16 +14,21 @@ final class MessageReceiver {
     private let userSettings: UserSettingsProtocol
     private let mediatorMessageProtocol: MediatorMessageProtocolProtocol
 
-    private let responseTimeoutInSeconds = 10
+    /// Calls the passed closure when the wait for a mediator response times out
+    private let scheduleResponseTimeout: (_ timeoutHandler: @escaping () -> Void) -> Void
 
     required init(
         serverConnector: ServerConnectorProtocol,
         userSettings: UserSettingsProtocol,
-        mediatorMessageProtocol: MediatorMessageProtocolProtocol
+        mediatorMessageProtocol: MediatorMessageProtocolProtocol,
+        scheduleResponseTimeout: @escaping (_ timeoutHandler: @escaping () -> Void) -> Void = { timeoutHandler in
+            DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(10), execute: timeoutHandler)
+        }
     ) {
         self.serverConnector = serverConnector
         self.userSettings = userSettings
         self.mediatorMessageProtocol = mediatorMessageProtocol
+        self.scheduleResponseTimeout = scheduleResponseTimeout
     }
 
     /// Send get devices info to Mediator server and get linked/paired devices.
@@ -31,9 +36,7 @@ final class MessageReceiver {
     /// - Returns: Linked/paired other devices
     /// - Throws: MultiDeviceManagerError.multiDeviceNotActivated, MessageReceiverError
     func requestDevicesInfo(thisDeviceID deviceID: Data) -> Promise<[DeviceInfo]> {
-        var messageListener: MessageListener?
-
-        return firstly {
+        firstly {
             Guarantee { $0(userSettings.enableMultiDevice) }
         }
         .then { (isMultiDeviceRegistered: Bool) -> Promise<Data?> in
@@ -43,50 +46,19 @@ final class MessageReceiver {
 
             return Promise { $0.fulfill(self.mediatorMessageProtocol.encodeGetDeviceList()) }
         }
-        .then { (getDevicesList: Data?) -> Promise<[DeviceInfo]> in
+        .then { (getDevicesList: Data?) -> Promise<D2m_DevicesInfo?> in
             guard let getDevicesList else {
                 throw MessageReceiverError.encodingFailed
             }
 
-            var devicesInfo: D2m_DevicesInfo?
-
-            let dispatchMessageListener = DispatchGroup()
-            let queueIsLeaveOnDispatchMessageListener = DispatchQueue(label: "queueIsLeaveOnDispatchMessageListener")
-            var isLeaveOnDispatchMessageListener = false
-
-            messageListener = MessageListener(response: { listener, type, data in
-                guard messageListener === listener else {
-                    return
-                }
-
+            return self.reflect(getDevicesList) { type, data -> D2m_DevicesInfo?? in
                 guard type == MediatorMessageProtocol.MEDIATOR_MESSAGE_TYPE_DEVICE_INFO else {
-                    return
+                    return nil
                 }
-
-                devicesInfo = self.mediatorMessageProtocol.decodeDevicesInfo(message: data)
-
-                // Prevent multiple calls on `leave` function
-                queueIsLeaveOnDispatchMessageListener.async {
-                    if !isLeaveOnDispatchMessageListener {
-                        dispatchMessageListener.leave()
-                        isLeaveOnDispatchMessageListener = true
-                    }
-                }
-            })
-
-            dispatchMessageListener.enter()
-
-            self.serverConnector.registerMessageListenerDelegate(delegate: messageListener!)
-
-            if let error = self.serverConnector.reflectMessage(getDevicesList) {
-                throw error
+                return .some(self.mediatorMessageProtocol.decodeDevicesInfo(message: data))
             }
-
-            let result = dispatchMessageListener.wait(timeout: .now() + .seconds(self.responseTimeoutInSeconds))
-            if result != .success {
-                throw MessageReceiverError.responseTimeout
-            }
-
+        }
+        .map { (devicesInfo: D2m_DevicesInfo?) -> [DeviceInfo] in
             guard let devicesInfo else {
                 throw MessageReceiverError.decodingFailed
             }
@@ -122,12 +94,7 @@ final class MessageReceiver {
                 ))
             }
 
-            return Promise { $0.fulfill(devices) }
-        }
-        .ensure {
-            if let messageListener {
-                self.serverConnector.unregisterMessageListenerDelegate(delegate: messageListener)
-            }
+            return devices
         }
     }
 
@@ -135,10 +102,7 @@ final class MessageReceiver {
     /// - Parameter device: Linked/paired device that will be dropped
     /// - Throws: MultiDeviceManagerError.multiDeviceNotActivated, MessageReceiverError
     func requestDropDevice(device: DeviceInfo) -> Promise<Void> {
-        var dispatchMessageListener: DispatchGroup? = DispatchGroup()
-        var messageListener: MessageListener?
-
-        return firstly {
+        firstly {
             Guarantee { $0(userSettings.enableMultiDevice) }
         }
         .then { (isMultiDeviceRegistered: Bool) -> Guarantee<Data?> in
@@ -153,54 +117,59 @@ final class MessageReceiver {
                 throw MessageReceiverError.encodingFailed
             }
 
-            messageListener = MessageListener(response: { listener, type, data in
-                guard messageListener === listener else {
-                    return
-                }
-
-                guard type == MediatorMessageProtocol.MEDIATOR_MESSAGE_TYPE_DROP_DEVICE_ACK else {
-                    return
-                }
-
-                guard let dropDeviceAck = self.mediatorMessageProtocol.decodeDropDeviceAck(message: data),
+            return self.reflect(dropDevice) { type, data -> Void? in
+                guard type == MediatorMessageProtocol.MEDIATOR_MESSAGE_TYPE_DROP_DEVICE_ACK,
+                      let dropDeviceAck = self.mediatorMessageProtocol.decodeDropDeviceAck(message: data),
                       dropDeviceAck.deviceID == device.deviceID
                 else {
-                    return
+                    return nil
                 }
-
-                // Prevent multiple calls on `leave` function
-                DispatchQueue.global().async {
-                    dispatchMessageListener?.leave()
-                    dispatchMessageListener = nil
-                }
-            })
-
-            dispatchMessageListener?.enter()
-
-            self.serverConnector.registerMessageListenerDelegate(delegate: messageListener!)
-
-            if let error = self.serverConnector.reflectMessage(dropDevice) {
-                throw error
-            }
-
-            let result = dispatchMessageListener?.wait(timeout: .now() + .seconds(self.responseTimeoutInSeconds))
-            if result != .success {
-                throw MessageReceiverError.responseTimeout
-            }
-
-            return Promise()
-        }
-        .ensure {
-            if let messageListener {
-                self.serverConnector.unregisterMessageListenerDelegate(delegate: messageListener)
+                return ()
             }
         }
     }
 
-    private class MessageListener: NSObject, MessageListenerDelegate {
-        typealias MessageListenerResponse = (MessageListenerDelegate, UInt8, Data) -> Void
+    // MARK: - Private functions
 
-        private var response: MessageListenerResponse
+    /// Reflects `message` and waits for the first mediator message that `response` maps to a non-`nil` value
+    ///
+    /// Waiting does not block a thread: the listener resolves the returned promise, and `scheduleResponseTimeout`
+    /// rejects it with `MessageReceiverError.responseTimeout` if no matching message arrives first.
+    /// - Parameters:
+    ///   - message: Message to reflect
+    ///   - response: Maps a received mediator message to the response, `nil` if the message is not the response
+    /// - Returns: The response
+    private func reflect<Response>(
+        _ message: Data,
+        awaiting response: @escaping (_ type: UInt8, _ data: Data) -> Response?
+    ) -> Promise<Response> {
+        let (promise, resolver) = Promise<Response>.pending()
+
+        let messageListener = MessageListener { type, data in
+            if let value = response(type, data) {
+                resolver.fulfill(value)
+            }
+        }
+        serverConnector.registerMessageListenerDelegate(delegate: messageListener)
+
+        if let error = serverConnector.reflectMessage(message) {
+            resolver.reject(error)
+        }
+        else if promise.isPending {
+            scheduleResponseTimeout {
+                resolver.reject(MessageReceiverError.responseTimeout)
+            }
+        }
+
+        return promise.ensure {
+            self.serverConnector.unregisterMessageListenerDelegate(delegate: messageListener)
+        }
+    }
+
+    private class MessageListener: NSObject, MessageListenerDelegate {
+        typealias MessageListenerResponse = (_ type: UInt8, _ data: Data) -> Void
+
+        private let response: MessageListenerResponse
 
         required init(response: @escaping MessageListenerResponse) {
             self.response = response
@@ -208,7 +177,10 @@ final class MessageReceiver {
         }
 
         func messageReceived(listener: MessageListenerDelegate, type: UInt8, data: Data) {
-            response(listener, type, data)
+            guard listener === self else {
+                return
+            }
+            response(type, data)
         }
     }
 }

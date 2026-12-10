@@ -2,11 +2,10 @@ import Foundation
 
 /// Handles different media view controllers and switching between them.
 /// Our media browser consists of two elements:
-/// - A grid displaying images, videos and stickers
-/// - A list displaying files and voice messages
+/// - A grid displaying images, videos and stickers, which can also be displayed in full screen
+/// - A list displaying files, which open the preview directly, like in the chat view
 ///
-/// The items in the list can also be displayed in full screen. This view can also be displayed directly when selecting
-/// media in the chat view. File items just open the preview controller directly, like in chat view.
+/// The full screen view can also be displayed directly when selecting media in the chat view.
 ///
 /// Create one per presentation and release it in `onDismiss`.
 final class MediaBrowserCoordinator: NSObject, UINavigationControllerDelegate {
@@ -21,11 +20,18 @@ final class MediaBrowserCoordinator: NSObject, UINavigationControllerDelegate {
     
     // MARK: - Shared data
 
-    private lazy var mediaManager = MediaBrowserMediaManager(
-        conversationID: conversationID,
-        entityManager: entityManager,
-        willDeleteMessages: willDeleteMessages
-    )
+    /// Captures no coordinator, so the controller can create the files manager later
+    private lazy var makeManager: (MediaBrowserItemManager.Kind) -> MediaBrowserItemManager = {
+        [conversationID, entityManager, willDeleteMessages] kind in
+        MediaBrowserItemManager(
+            kind: kind,
+            conversationID: conversationID,
+            entityManager: entityManager,
+            willDeleteMessages: willDeleteMessages
+        )
+    }
+
+    private lazy var mediaManager = makeManager(.media)
 
     // MARK: - ViewControllers
 
@@ -37,6 +43,9 @@ final class MediaBrowserCoordinator: NSObject, UINavigationControllerDelegate {
 
     private lazy var collectionViewController = MediaBrowserCollectionViewController(
         mediaManager: mediaManager,
+        makeFilesManager: { [makeManager] in
+            makeManager(.files)
+        },
         onSelectMediaItem: { [weak self] objectID in
             self?.showPageViewController(for: objectID)
         },

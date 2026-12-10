@@ -185,6 +185,65 @@ struct DataRestoreTests {
         #expect(restoreTask.calls == [.poll])
     }
 
+    @Test func `Perform stops polling with a cancellation error once it is cancelled`() throws {
+        let backupURL = testBackupURL()
+        let fileUtilityMock = FileUtilityMock()
+
+        let restoreTask = DataBackupRestoreTaskMock()
+        restoreTask.mockPoll(returning: .success([
+            .stateUpdateInstruction(.contacts),
+            .stateUpdateInstruction(.groups),
+            .stateUpdateInstruction(.messages),
+            .done,
+        ]))
+
+        let delegate = DataRestoreDelegateMock()
+
+        let sut = makeSUT(
+            backupURL: backupURL,
+            fileUtility: fileUtilityMock,
+            restoreTask: restoreTask,
+            delegate: delegate
+        )
+
+        #expect(throws: CancellationError.self) {
+            try sut.performOnCurrentThread(isCancelled: { restoreTask.calls.count == 2 })
+        }
+
+        #expect(restoreTask.calls == [.poll, .poll])
+        #expect(delegate.calls == [.didReceiveStateUpdate(.contacts), .didReceiveStateUpdate(.groups)])
+        #expect(fileUtilityMock.calls == [
+            .createFileHandleForReading(url: backupURL),
+            .closeFileHandle,
+        ])
+    }
+
+    @Test func `Perform stops with a cancellation error when its task is cancelled`() async throws {
+        let backupURL = testBackupURL()
+        let delegate = DataRestoreDelegateMock()
+
+        let task = Task {
+            // Never done, so the restore can only end by being cancelled.
+            let restoreTask = DataBackupRestoreTaskMock()
+            restoreTask.mockPoll = { .stateUpdateInstruction(.contacts) }
+
+            let sut = DataRestore(
+                backupURL: backupURL,
+                fileUtility: FileUtilityMock(),
+                restoreTask: restoreTask,
+                delegate: delegate
+            )
+
+            try await sut.perform()
+        }
+
+        task.cancel()
+
+        await #expect(throws: CancellationError.self) {
+            try await task.value
+        }
+    }
+
     // - MARK: addProviders() tests
 
     @Test func `Add providers forwards the providers to the restore task`() throws {

@@ -1,4 +1,6 @@
 import Foundation
+import WebRTC
+
 @testable import Threema
 
 final class VoIPCallPeerConnectionClientMock: VoIPCallPeerConnectionClientProtocol {

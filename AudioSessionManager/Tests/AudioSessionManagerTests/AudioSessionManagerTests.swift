@@ -541,6 +541,22 @@ struct AudioSessionManagerTests {
         #expect(await driver.calls == [.recoverFromInterruption(.call)])
     }
 
+    @Test("A began after a missed end still reaches a claim acquired in between")
+    func interruptionAfterMissedEndIsDelivered() async throws {
+        let driver = MockAudioSessionDriver()
+        let manager = AudioSessionManager(defaultDriver: driver)
+        let first = try await manager.acquire(.playback)
+        await manager.interruptionBegan()
+        await manager.release(first)
+
+        let second = try await manager.acquire(.playback)
+        var events = await manager.events(for: second).makeAsyncIterator()
+        await manager.interruptionBegan()
+
+        let began = await events.next()
+        #expect(began == .interrupted)
+    }
+
     @Test("An interruptionEnded without a began is ignored")
     func unmatchedInterruptionEndedIsIgnored() async throws {
         let driver = MockAudioSessionDriver()

@@ -63,6 +63,8 @@ struct DataBackupProvidersFactory {
             ),
             distributionLists: DistributionListProvider(),
             cspNonces: NonceProvider(entityManager: entityManager),
+            // TODO: Implement D2D nonce provider
+            d2dNonces: NonceProvider(entityManager: entityManager),
             polls: PollProvider(userIdentity: identity, entityManager: entityManager),
             conversations: ConversationProvider(userIdentity: identity, entityManager: entityManager)
         )

@@ -81,7 +81,13 @@ final class ApplicationDelegate: UIResponder, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
-        DDLogNotice(#function)
+        // A launch in the background (e.g. by PushKit) calls no scene transition until the user opens the app
+        AppBackgroundState.isInBackground = application.applicationState == .background
+        DDLogNotice("\(#function) (in background: \(AppBackgroundState.isInBackground))")
+
+        IdleTimerManager.shared.connect { isDisabled in
+            application.isIdleTimerDisabled = isDisabled
+        }
 
         appLaunchManager.runSetupForApplicationDidFinishLaunchingWithOptions()
 

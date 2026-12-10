@@ -6,7 +6,9 @@ import UIKit
 ///
 /// If you overlay it on the profile picture it should appear at the leading bottom and be 35 % of its size.
 final class OtherThreemaTypeImageView: UIImageView {
-    
+
+    private var themeObserver: (any NSObjectProtocol)?
+
     init() {
         super.init(image: ThreemaUtility.otherThreemaTypeIcon)
         
@@ -17,6 +19,12 @@ final class OtherThreemaTypeImageView: UIImageView {
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
+
+    deinit {
+        if let themeObserver {
+            NotificationCenter.default.removeObserver(themeObserver)
+        }
+    }
     
     private func configureView() {
         widthAnchor.constraint(equalTo: heightAnchor).isActive = true
@@ -24,5 +32,14 @@ final class OtherThreemaTypeImageView: UIImageView {
         accessibilityIgnoresInvertColors = true
         
         accessibilityLabel = ThreemaUtility.otherThreemaTypeAccessibilityLabel
+
+        // The icon is drawn in the colors of the current theme
+        themeObserver = NotificationCenter.default.addObserver(
+            forName: Notification.Name(rawValue: kNotificationColorThemeChanged),
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.image = ThreemaUtility.otherThreemaTypeIcon
+        }
     }
 }

@@ -127,6 +127,7 @@ final class VoiceMessageRecorderViewModel: NSObject, ObservableObject {
     private let audioSessionManager: any AudioSessionManagerProtocol
     private var audioSessionClaim: AudioSessionClaim?
     private var audioSessionEventTask: Task<Void, Never>?
+    private var idleTimerClaim: IdleTimerClaim?
 
     private var sendingInProgress = false
 
@@ -157,7 +158,7 @@ final class VoiceMessageRecorderViewModel: NSObject, ObservableObject {
         if !UIAccessibility.isVoiceOverRunning {
             UIDevice.current.isProximityMonitoringEnabled = true
         }
-        UIApplication.shared.isIdleTimerDisabled = true
+        idleTimerClaim = IdleTimerManager.shared.claim(for: "voice message recording")
 
         Task { @MainActor in
             do {
@@ -182,6 +183,7 @@ final class VoiceMessageRecorderViewModel: NSObject, ObservableObject {
         // Copied into locals: the `Task` outlives this object, so it must not capture `self`.
         let manager = audioSessionManager
         let claim = audioSessionClaim
+        let idleTimerClaim = self.idleTimerClaim
 
         // Drafts are copies in the documents dir, so the temp files are not needed by anyone else
         if let combinedRecordings {
@@ -191,7 +193,10 @@ final class VoiceMessageRecorderViewModel: NSObject, ObservableObject {
 
         Task { @MainActor in
             UIDevice.current.isProximityMonitoringEnabled = false
-            UIApplication.shared.isIdleTimerDisabled = false
+
+            if let idleTimerClaim {
+                IdleTimerManager.shared.release(idleTimerClaim)
+            }
 
             if let claim {
                 await manager.release(claim)

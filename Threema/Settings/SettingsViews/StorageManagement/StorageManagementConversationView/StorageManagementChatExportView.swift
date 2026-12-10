@@ -1,13 +1,15 @@
 import Foundation
 import SwiftUI
+import ThreemaFramework
 import ThreemaMacros
 
 struct StorageManagementChatExportView: View {
     @Environment(\.dismiss) private var dismiss
 
     @StateObject var viewModel: ChatExportViewModel
-    
+
     @State private var share = false
+    @State private var idleTimerClaim: IdleTimerClaim?
     @State private var usedMemory = 0.0 {
         didSet {
             peakMemory = max(peakMemory, usedMemory)
@@ -141,10 +143,15 @@ struct StorageManagementChatExportView: View {
             }
         }
         .onAppear {
-            UIApplication.shared.isIdleTimerDisabled = true
+            if idleTimerClaim == nil {
+                idleTimerClaim = IdleTimerManager.shared.claim(for: "chat export")
+            }
         }
         .onDisappear {
-            UIApplication.shared.isIdleTimerDisabled = false
+            if let idleTimerClaim {
+                IdleTimerManager.shared.release(idleTimerClaim)
+                self.idleTimerClaim = nil
+            }
             viewModel.dismiss()
         }
     }

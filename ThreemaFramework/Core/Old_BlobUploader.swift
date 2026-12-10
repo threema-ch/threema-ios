@@ -91,7 +91,7 @@ final class Old_BlobUploader: NSObject {
                     DDLogWarn("\(logMessage).")
                     
                     if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 401 {
-                        AuthTokenManager.shared().clearCache()
+                        self.blobURL.resetCaches()
                     }
                     
                     self.delegate.uploadFailed()

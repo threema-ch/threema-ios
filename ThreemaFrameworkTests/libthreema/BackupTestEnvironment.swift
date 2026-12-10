@@ -153,4 +153,6 @@ private final class NoRecoveryKeyService: BackupEncryptionKeyServiceProtocol {
     func deleteKey() throws { }
 
     func markKeyAsDefault() throws { }
+
+    func adoptKey(_ key: String) throws { }
 }

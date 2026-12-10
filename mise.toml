@@ -1,3 +1,8 @@
+#-- Config --#
+
+# `task_config.excludes` needs 2026.8.13
+min_version = "2026.8.13"
+
 #-- Tools --#
 
 [tools."github:nicklockwood/SwiftFormat"]
@@ -35,6 +40,9 @@ libthreema_generated_swift_file = "{{vars.libthreema_swift_path}}/Sources/libthr
 #- SaltyRTC -#
 saltyrtc_path = "saltyrtc-task-relayed-data-rs/ffi/"
 saltyrtc_ffi_target = "saltyrtc-task-relayed-data-ffi"
+# https://github.com/saltyrtc/saltyrtc-task-relayed-data-rs needs this specific version
+saltyrtc_rust_version = "1.63"
+saltyrtc_rust_targets = "aarch64-apple-ios aarch64-apple-ios-sim"
 
 #-- General tasks --#
 
@@ -69,13 +77,13 @@ run = "git config core.hooksPath .githooks"
 #- Dependencies -#
 
 [tasks.dependencies]
-description = "Build all dependencies (submodules, WebRTC, SaltyRTC, libthreema)"
-depends = ["update-submodules", "webrtc", "saltyrtc", "libthreema-all"]
+description = "Build all dependencies (submodules, SaltyRTC, libthreema)"
+depends = ["update-submodules", "saltyrtc", "libthreema-all"]
 run = "echo 'Dependencies ready.'"
 
 [tasks.dependencies-clean]
 description = "Clean all dependencies"
-depends = ["webrtc-clean", "saltyrtc-clean", "libthreema-clean"]
+depends = ["saltyrtc-clean", "libthreema-clean"]
 run = "echo 'Dependencies cleaned.'"
 
 #- Submodules -#
@@ -97,15 +105,6 @@ run = 'mise exec -- swiftformat . --config .swiftformat --swift-version $(cat .s
 description = "Run SwiftLint (audio session ownership only, see .swiftlint.yml)"
 run = 'mise exec -- swiftlint lint --config .swiftlint.yml --strict --quiet'
 
-#-- WebRTC --#
-
-[tasks.webrtc]
-description = "Build WebRTC dependencies"
-run = "./scripts/build.sh --dependencies ."
-
-[tasks.webrtc-clean]
-description = "Clean WebRTC framework"
-run = "rm -rf WebRTC.xcframework"
 
 #-- Rust --#
 
@@ -220,11 +219,20 @@ run = [
 
 [tasks.saltyrtc]
 description = "Build SaltyRTC FFI"
-depends = ["update-submodules"]
+depends = ["update-submodules", "saltyrtc-rust"]
 run = """
-./scripts/build-rust.sh {{vars.saltyrtc_path}} {{vars.saltyrtc_ffi_target}}
+./scripts/build-rust.sh {{vars.saltyrtc_path}} {{vars.saltyrtc_ffi_target}} {{vars.saltyrtc_rust_version}} {{vars.saltyrtc_rust_targets}}
 mise run saltyrtc-hash
 """
+
+# The version is installed and selected through mise (`mise exec rust@<version>`), overriding the mise-managed default
+# rust version just for these commands
+[tasks.saltyrtc-rust]
+description = "Install the Rust toolchain and targets for SaltyRTC"
+run = [
+    "mise install rust@{{vars.saltyrtc_rust_version}}",
+    "mise exec rust@{{vars.saltyrtc_rust_version}} -- rustup target add {{vars.saltyrtc_rust_targets}}",
+]
 
 [tasks.saltyrtc-clean]
 description = "Clean SaltyRTC build"

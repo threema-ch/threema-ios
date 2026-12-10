@@ -15,4 +15,8 @@ public protocol BackupEncryptionKeyServiceProtocol: Sendable, AnyObject {
     /// Persists the current key as the default — the key reused for the next backup — stamped with
     /// the backup date. Call this after a backup completes successfully with the current key.
     func markKeyAsDefault() throws
+
+    /// Persists `key` as the default, stamped with the current date, so the next backup reuses it. Call this after a
+    /// backup encrypted with `key` was restored.
+    func adoptKey(_ key: String) throws
 }

@@ -1,6 +1,7 @@
 import CocoaLumberjackSwift
 import Coordinator
 import Foundation
+import GroupCalls
 import Keychain
 import SwiftUI
 import ThreemaFramework
@@ -128,15 +129,24 @@ final class AppCoordinator: NSObject, Coordinator {
     }()
     
     private(set) lazy var conversationListCoordinator: ConversationListCoordinator = {
+        let conversationListViewControllerFactory = ConversationListViewControllerFactory(
+            businessInjector: businessInjector,
+            appFlavorService: appFlavorService,
+            messageDraftStore: MessageDraftStore.shared,
+            globalGroupCallManager: appContainer.globalGroupCallManager,
+            isRegularSizeClass: { [weak self] in
+                self?.conversationListCoordinator.splitViewController.isCollapsed == false
+            }(),
+            isAppInBackground: { [weak self] in
+                self?.window.windowScene?.activationState == .background
+            }(),
+            startGroupCall: { group, intent in
+                CallProvider.shared.startGroupCall(in: group, intent: intent)
+            }
+        )
+
         let coordinator = ConversationListCoordinator(
-            conversationListViewControllerFactory: ConversationListViewControllerFactory(
-                isRegularSizeClass: { [weak self] in
-                    self?.conversationListCoordinator.splitViewController.isCollapsed == false
-                }(),
-                /// Using `UIApplication.shared` here until we have the app state component.
-                isLoadedInBackground: UIApplication.shared.applicationState == .background,
-                isAppInBackground: UIApplication.shared.applicationState == .background
-            ),
+            conversationListViewControllerFactory: conversationListViewControllerFactory,
             viewControllerForDestination: { [weak self] destination, information in
                 guard let self else {
                     return nil
@@ -164,16 +174,50 @@ final class AppCoordinator: NSObject, Coordinator {
                     chatVC.conversationDeletedDelegate = self.conversationListCoordinator
                     return chatVC
                 case .archivedConversationList:
-                    return ArchivedConversationListViewController(
-                        delegate: conversationListCoordinator,
-                        isRegularSizeClass: conversationListCoordinator.splitViewController.isCollapsed == false,
-                        // Pops are reconciled by the coordinator's NavigationRouter;
-                        // nothing to reset here anymore.
-                        didDisappear: { }
+                    return conversationListViewControllerFactory.makeArchived(
+                        actionDelegate: conversationListCoordinator,
+                        delegate: conversationListCoordinator
+                    )
+                }
+            },
+            viewControllerForModal: { [weak self] modal in
+                guard let self else {
+                    return nil
+                }
+
+                switch modal {
+                case .newChat:
+                    return UINavigationController(
+                        rootViewController: StartChatViewController(
+                            businessInjector: businessInjector,
+                            didSelectContact: { [weak self] contact in
+                                self?.showConversation(with: contact)
+                            }
+                        )
+                    )
+
+                case .workAvailabilityStatus:
+                    let model = WorkAvailabilityStatusViewModel(
+                        profileStore: businessInjector.profileStore,
+                        onDismiss: { [weak self] in
+                            self?.conversationListCoordinator.dismissPresentedViewController()
+                        }
+                    )
+
+                    return UINavigationController(
+                        rootViewController: UIHostingController(
+                            rootView: WorkAvailabilityStatusView(model: model)
+                        )
                     )
                 }
             },
             isPasscodeRequired: self.isPasscodeRequired,
+            businessInjector: businessInjector,
+            appFlavorService: appFlavorService,
+            modalRouter: modalRouter,
+            isAppInBackground: { [weak self] in
+                self?.window.windowScene?.activationState == .background
+            }(),
             conversationStore: businessInjector.conversationStore
         )
         return coordinator
@@ -201,7 +245,8 @@ final class AppCoordinator: NSObject, Coordinator {
     
     public let appContainer: AppDependencyContainer
     
-    private let businessInjector: BusinessInjectorProtocol
+    private let businessInjector: any BusinessInjectorProtocol
+    private let appFlavorService: any AppFlavorServiceProtocol
     private let backupFilesManager: any BackupFilesManagerProtocol
     private let launchModalManager: any LaunchModalManagerProtocol
 
@@ -221,13 +266,15 @@ final class AppCoordinator: NSObject, Coordinator {
         window: UIWindow,
         appContainer: AppDependencyContainer,
         launchModalManager: any LaunchModalManagerProtocol,
-        backupFilesManager: any BackupFilesManagerProtocol = BackupFilesManager()
+        backupFilesManager: any BackupFilesManagerProtocol = BackupFilesManager(),
+        appFlavorService: any AppFlavorServiceProtocol = AppFlavorService()
     ) {
         self.window = window
         self.appContainer = appContainer
         self.businessInjector = appContainer.businessInjector
         self.launchModalManager = launchModalManager
         self.backupFilesManager = backupFilesManager
+        self.appFlavorService = appFlavorService
 
         super.init()
     }
@@ -399,7 +446,7 @@ final class AppCoordinator: NSObject, Coordinator {
     
     private func runCleanupTasks() {
         appContainer.fileUtility.cleanTemporaryDirectory()
-        CallHistoryManager.removeCallsOlderThanChatServerTimeout(businessInjector: appContainer.businessInjector)
+        CallTracker.shared.removeCallsOlderThanTwoWeeks()
     }
 
     private func initializeServices() {
@@ -648,6 +695,28 @@ final class AppCoordinator: NSObject, Coordinator {
             tabBarController.select(.conversations)
             conversationListCoordinator.show(conversation: conversation, information: info)
         }
+    }
+
+    /// Shows the conversation with `contact`, creating it if this is the first
+    /// message, and opens the chat ready to compose.
+    func showConversation(with contact: ContactEntity) {
+        let entityManager = businessInjector.entityManager
+        let conversation = entityManager.performAndWait {
+            entityManager.conversation(for: contact.identity, createIfNotExisting: true)
+        }
+
+        guard let conversation else {
+            DDLogError("[AppCoordinator] No conversation for the selected contact")
+            return
+        }
+
+        show(
+            conversation: conversation,
+            information: ShowConversationInformation(
+                conversation: conversation,
+                forceCompose: true
+            )
+        )
     }
 
     /// Dismisses `presentedViewController` and switches tab

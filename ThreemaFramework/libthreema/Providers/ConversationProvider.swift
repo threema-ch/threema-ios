@@ -20,13 +20,23 @@ final class ConversationProvider: libthreemaSwift.ConversationProvider {
 
     private let userIdentity: ThreemaIdentity
     private nonisolated(unsafe) let entityManager: EntityManager
+    private let batchSize: Int
+
+    /// Chat order plus `id`, so batches don't overlap or skip messages with the same dates
+    private var messageBatchSortDescriptors: [NSSortDescriptor] {
+        BaseMessageEntity.displaySortDescriptors(ascending: true) + [
+            NSSortDescriptor(keyPath: \BaseMessageEntity.id, ascending: true),
+        ]
+    }
 
     init(
         userIdentity: ThreemaIdentity,
-        entityManager: EntityManager
+        entityManager: EntityManager,
+        batchSize: Int = 2 << 10
     ) {
         self.userIdentity = userIdentity
         self.entityManager = entityManager
+        self.batchSize = batchSize
     }
 
     func addMessages(messages: [libthreemaSwift.MessageState]) throws {
@@ -152,7 +162,6 @@ final class ConversationProvider: libthreemaSwift.ConversationProvider {
     func getManyMessages(conversationType: libthreemaSwift.ConversationType, batchIndex: UInt64) throws -> [
         libthreemaSwift.MessageState
     ] {
-        let batchSize = 2 << 10
         let offset: Int = batchSize * Int(batchIndex)
 
         return try entityManager.performAndWait {
@@ -162,8 +171,9 @@ final class ConversationProvider: libthreemaSwift.ConversationProvider {
                     try self.entityManager.entityFetcher.fetchEntities(
                         entityName: "Message",
                         predicate: .baseMessageIsOneToOne,
+                        sortDescriptors: self.messageBatchSortDescriptors,
                         offset: offset,
-                        limit: batchSize
+                        limit: self.batchSize
                     )
 
                 case .distributionList:
@@ -174,8 +184,9 @@ final class ConversationProvider: libthreemaSwift.ConversationProvider {
                     try self.entityManager.entityFetcher.fetchEntities(
                         entityName: "Message",
                         predicate: .baseMessageIsGroup,
+                        sortDescriptors: self.messageBatchSortDescriptors,
                         offset: offset,
-                        limit: batchSize
+                        limit: self.batchSize
                     )
                 }
 

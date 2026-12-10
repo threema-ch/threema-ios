@@ -666,3 +666,22 @@ final class MediaBrowserPageCollectionViewCell: UICollectionViewCell, UIScrollVi
         }
     }
 }
+
+// MARK: - Preview
+
+#if DEBUG
+
+    #Preview("States") {
+        let previewData = MediaBrowserPreviewData()
+        return MediaBrowserPreviewCellsViewController<MediaBrowserPageCollectionViewCell>(
+            samples: previewData.mediaSamples,
+            itemSize: CGSize(width: 360, height: 480)
+        ) { cell, sample in
+            guard let message = previewData.message(for: sample, as: FileMessageProvider.self) else {
+                return
+            }
+            cell.configure(identifier: sample.objectID.uriRepresentation(), message: message)
+        }
+    }
+
+#endif

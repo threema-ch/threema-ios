@@ -98,8 +98,11 @@ final class ImageMessageProcessorTests: XCTestCase {
             blobDownloader: BlobDownloader(
                 blobURL: BlobURL(
                     serverConnector: ServerConnectorMock(),
+                    serverInfoProvider: ServerInfoProviderMock(baseURLString: baseURLString),
+                    blobTokenManager: BlobTokenManagerMock(),
+                    legacyAuthTokenManager: AuthTokenManagerMock(),
                     userSettings: UserSettingsMock(),
-                    serverInfoProvider: ServerInfoProviderMock(baseURLString: baseURLString)
+                    appFlavorService: .mock,
                 ),
                 sessionManager: URLSessionManager(with: TestSessionProvider())
             ),
@@ -148,8 +151,11 @@ final class ImageMessageProcessorTests: XCTestCase {
     private func blobURL(with blobID: Data) async throws -> URL {
         let blobURL = BlobURL(
             serverConnector: ServerConnectorMock(),
+            serverInfoProvider: ServerInfoProviderMock(baseURLString: baseURLString),
+            blobTokenManager: BlobTokenManagerMock(),
+            legacyAuthTokenManager: AuthTokenManagerMock(),
             userSettings: UserSettingsMock(),
-            serverInfoProvider: ServerInfoProviderMock(baseURLString: baseURLString)
+            appFlavorService: .mock,
         )
         return try await withCheckedThrowingContinuation { continuation in
             blobURL.download(blobID: blobID, origin: .public) { url, _ in
@@ -166,8 +172,11 @@ final class ImageMessageProcessorTests: XCTestCase {
     private func doneURL(with blobID: Data) async throws -> URL {
         let blobURL = BlobURL(
             serverConnector: ServerConnectorMock(),
+            serverInfoProvider: ServerInfoProviderMock(baseURLString: baseURLString),
+            blobTokenManager: BlobTokenManagerMock(),
+            legacyAuthTokenManager: AuthTokenManagerMock(),
             userSettings: UserSettingsMock(),
-            serverInfoProvider: ServerInfoProviderMock(baseURLString: baseURLString)
+            appFlavorService: .mock,
         )
         guard let url = try await blobURL.done(blobID: blobID, origin: .public) else {
             throw ImageMessageProcessorTestsError.urlIsNil

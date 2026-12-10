@@ -2,6 +2,7 @@ import CocoaLumberjackSwift
 import FileUtility
 import Keychain
 import RemoteSecretProtocol
+import Synchronization
 
 /// Centralized access point for the current `RemoteSecretManagerProtocol`.
 ///
@@ -16,9 +17,8 @@ public final class RemoteSecretProvider: Sendable {
 
     fileprivate static let shared = RemoteSecretProvider()
 
-    /// Backing storage. `nonisolated(unsafe)` because it's set exactly once during
-    /// app launch (before any concurrent access) and never mutated again.
-    private nonisolated(unsafe) var _remoteSecretManager: (any RemoteSecretManagerProtocol)?
+    /// Backing storage. Set once during app launch, but tests replace it while other threads read it.
+    private let storedRemoteSecretManager = Mutex<(any RemoteSecretManagerProtocol)?>(nil)
 
     private init() { }
 
@@ -31,7 +31,7 @@ public final class RemoteSecretProvider: Sendable {
     /// - Precondition: Must be set before any component accesses it. Accessing before
     ///   initialization is a programming error (force-unwrap crash, same as the old global).
     private var remoteSecretManager: any RemoteSecretManagerProtocol {
-        guard let remoteSecretManager = _remoteSecretManager else {
+        guard let remoteSecretManager = storedRemoteSecretManager.withLock({ $0 }) else {
             fatalError(
                 "RemoteSecretProvider.remoteSecretManager accessed before initialization. "
                     + "Ensure the launch sequence sets the provider before any component reads it."
@@ -41,7 +41,7 @@ public final class RemoteSecretProvider: Sendable {
     }
     
     private var isRemoteSecretManagerSet: Bool {
-        _remoteSecretManager != nil
+        storedRemoteSecretManager.withLock { $0 != nil }
     }
 
     private var isRemoteSecretEnabled: Bool {
@@ -59,7 +59,7 @@ public final class RemoteSecretProvider: Sendable {
     /// Called exactly once during app launch to set the active RS manager.
     /// - Parameter remoteSecretManager: The resolved RS manager for this session.
     private func set(_ remoteSecretManager: any RemoteSecretManagerProtocol) {
-        _remoteSecretManager = remoteSecretManager
+        storedRemoteSecretManager.withLock { $0 = remoteSecretManager }
 
         DDLogNotice("[RemoteSecret] Provider set (enabled=\(remoteSecretManager.isRemoteSecretEnabled))")
 

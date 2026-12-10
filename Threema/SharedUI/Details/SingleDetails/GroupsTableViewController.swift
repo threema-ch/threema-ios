@@ -4,7 +4,7 @@ import UIKit
 /// Show a simple list of all the provided groups
 final class GroupsTableViewController: ThemedTableViewController {
     
-    private let groups: [Group]
+    private var groups: [Group]
     
     /// Create a new instance showing `groups` in the provided order
     /// - Parameter groups: Groups to show
@@ -32,6 +32,12 @@ final class GroupsTableViewController: ThemedTableViewController {
         tableView.registerCell(GroupCell.self)
     }
     
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        
+        removeDeletedGroups()
+    }
+    
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         groups.count
     }
@@ -55,9 +61,19 @@ final class GroupsTableViewController: ThemedTableViewController {
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         let group = groups[indexPath.row]
         
+        guard !group.willBeDeleted else {
+            removeDeletedGroups()
+            return
+        }
+        
         let groupDetailsViewController = GroupDetailsViewController(for: group)
         show(groupDetailsViewController, sender: self)
         
         tableView.deselectRow(at: indexPath, animated: true)
+    }
+    
+    private func removeDeletedGroups() {
+        groups.removeAll(where: \.willBeDeleted)
+        tableView.reloadData()
     }
 }

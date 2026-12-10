@@ -194,25 +194,33 @@ final class ServerConnectorConnectionStateTests: XCTestCase {
     }
 
     func testDisconnectingExpiresAndFinalStatesDoNot() {
+        var now = Date.now
+        let clock = { now }
+
         let disconnectingState = ServerConnectorConnectionState(
             userSettings: UserSettingsMock(),
-            connectionStateDelegate: self
+            connectionStateDelegate: self,
+            now: clock
         )
         disconnectingState.disconnecting()
 
         let loggedInState = ServerConnectorConnectionState(
             userSettings: UserSettingsMock(),
-            connectionStateDelegate: self
+            connectionStateDelegate: self,
+            now: clock
         )
         loggedInState.loggedInChatServer()
 
         let disconnectedState = ServerConnectorConnectionState(
             userSettings: UserSettingsMock(),
-            connectionStateDelegate: self
+            connectionStateDelegate: self,
+            now: clock
         )
 
-        Thread.sleep(forTimeInterval: TimeInterval(kDisconnectTimeout) + 0.2)
+        now += TimeInterval(kDisconnectTimeout) - 0.1
+        XCTAssertFalse(disconnectingState.isStateExpired)
 
+        now += 0.2
         XCTAssertTrue(disconnectingState.isStateExpired)
         XCTAssertFalse(loggedInState.isStateExpired, "A final state must never expire")
         XCTAssertFalse(disconnectedState.isStateExpired, "A final state must never expire")

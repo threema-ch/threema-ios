@@ -110,7 +110,7 @@ pub trait ConversationProvider {
     /// In case libthreema provides invalid parameters. Otherwise, this function is
     /// considered infallible and should not return an error.
     //-
-    // TODO(LIB-168): Replace with iterator pattern.
+    // TODO(LIB-233): Replace with iterator pattern.
     fn get_many_messages(
         &self,
         conversation_type: ConversationType,

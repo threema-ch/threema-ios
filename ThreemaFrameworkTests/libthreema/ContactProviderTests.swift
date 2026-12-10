@@ -72,7 +72,9 @@ struct ContactProviderTests {
     func has(expectedIdentity: LibthreemaThreemaID, isExists: Bool) async throws {
         let (contactProvider, _, _, _, _, testDatabase) = try makeSUT()
 
-        testDatabase.preparer.createContact(identity: "TESTID01")
+        testDatabase.preparer.save {
+            testDatabase.preparer.createContact(identity: "TESTID01")
+        }
 
         let result = try contactProvider.has(identity: expectedIdentity)
 
@@ -87,8 +89,10 @@ struct ContactProviderTests {
     func countExisting(expectedIdentities: [String], countExisting: Int) async throws {
         let (contactProvider, _, _, _, _, testDatabase) = try makeSUT()
 
-        testDatabase.preparer.createContact(identity: "TESTID01")
-        testDatabase.preparer.createContact(identity: "TESTID02")
+        testDatabase.preparer.save {
+            testDatabase.preparer.createContact(identity: "TESTID01")
+            testDatabase.preparer.createContact(identity: "TESTID02")
+        }
 
         let result = try contactProvider.countExisting(
             identities: expectedIdentities.map { LibthreemaThreemaID($0) }
@@ -132,6 +136,70 @@ struct ContactProviderTests {
         }
         else {
             #expect(result == nil)
+        }
+    }
+
+    @Test("Tests the Iterator to get all distinct contacts by identity", arguments: [
+        ([String](), Int(0)),
+        (["TESTID01", "TESTID02", "TESTID03", "TESTID04"], 4),
+        (["TESTID01", "TESTID01", "TESTID02", "TESTID03"], 3),
+        (["TESTID01", "TESTID02", "TESTID03", "TESTID04", "TESTID05"], 5),
+        (["TESTID01", "TESTID02", "TESTID03", "TESTID04", "TESTID01"], 4),
+    ])
+    func getIterator(expectedIdentities: [String], expectedCountOfContacts: Int) async throws {
+        let (contactProvider, _, _, _, _, testDatabase) = try makeSUT()
+
+        testDatabase.preparer.save {
+            for identity in expectedIdentities {
+                testDatabase.preparer.createContact(identity: identity)
+            }
+        }
+
+        var contacts: [ContactWithProfilePictures]?
+
+        let iterator = try contactProvider.getIterator()
+        while let result = try iterator.next() {
+            guard contacts != nil else {
+                contacts = result
+                continue
+            }
+
+            contacts?.append(contentsOf: result)
+        }
+
+        if expectedCountOfContacts == 0 {
+            #expect(contacts == nil)
+        }
+        else {
+            #expect(contacts?.count == expectedCountOfContacts)
+        }
+    }
+
+    @Test("Tests the Iterator to get contact with the user identity, throws an error")
+    func getIteratorWithUserIdentity() async throws {
+        let (contactProvider, myIdentityStoreMock, _, _, _, testDatabase) = try makeSUT()
+
+        testDatabase.preparer.save {
+            testDatabase.preparer.createContact(identity: myIdentityStoreMock.identity)
+        }
+
+        #expect(throws: ProviderError.ConversionError("Identity must not be the user's own identity.")) {
+            try contactProvider.getIterator().next()
+        }
+    }
+
+    @Test("Test the Iterator with invalid ID")
+    func getIteratorWithInvalidID() async throws {
+        let invalidID = "INVALIDID"
+
+        let (contactProvider, _, _, _, _, testDatabase) = try makeSUT()
+
+        testDatabase.preparer.save {
+            testDatabase.preparer.createContact(identity: invalidID)
+        }
+
+        #expect(throws: ThreemaIdentityError.invalid(identity: invalidID)) {
+            try contactProvider.getIterator().next()
         }
     }
 
@@ -377,12 +445,14 @@ struct ContactProviderTests {
 
         try contactProvider.addWithProfilePictures(contacts: [libthreemaContact])
 
-        let contactImage = try #require(
-            testDatabase.entityManager.entityFetcher.contactEntity(for: expectedIdentity)?.contactImage
-        )
-        #expect(contactImage.data.elementsEqual(validImageData))
-        #expect(contactImage.height == Int16(validImageSize.height))
-        #expect(contactImage.width == Int16(validImageSize.width))
+        try testDatabase.entityManager.performAndWait {
+            let contactImage = try #require(
+                testDatabase.entityManager.entityFetcher.contactEntity(for: expectedIdentity)?.contactImage
+            )
+            #expect(contactImage.data.elementsEqual(validImageData))
+            #expect(contactImage.height == Int16(validImageSize.height))
+            #expect(contactImage.width == Int16(validImageSize.width))
+        }
     }
 
     @Test func `add with profile pictures with ivalid contact defined profile picture`() async throws {
@@ -403,7 +473,10 @@ struct ContactProviderTests {
             try contactProvider.addWithProfilePictures(contacts: [libthreemaContact])
         }
 
-        #expect(testDatabase.entityManager.entityFetcher.contactEntity(for: expectedIdentity) == nil)
+        let contactEntity = testDatabase.entityManager.performAndWait {
+            testDatabase.entityManager.entityFetcher.contactEntity(for: expectedIdentity)
+        }
+        #expect(contactEntity == nil)
     }
 
     @Test("Add contact user's Threema ID")
@@ -421,7 +494,9 @@ struct ContactProviderTests {
             try contactProvider.add(contacts: [contact])
         }
 
-        #expect(testDatabase.entityManager.entityFetcher.contactEntities()?.isEmpty ?? true)
+        testDatabase.entityManager.performAndWait {
+            #expect(testDatabase.entityManager.entityFetcher.contactEntities()?.isEmpty ?? true)
+        }
     }
 
     @Test("Add contact that already exists")
@@ -445,7 +520,9 @@ struct ContactProviderTests {
             try contactProvider.add(contacts: [contact])
         }
 
-        #expect(testDatabase.entityManager.entityFetcher.contactEntities()?.count ?? 0 > 0)
+        testDatabase.entityManager.performAndWait {
+            #expect(testDatabase.entityManager.entityFetcher.contactEntities()?.count ?? 0 > 0)
+        }
     }
 
     @Test("Update contact")
@@ -564,7 +641,9 @@ struct ContactProviderTests {
             try contactProvider.update(updates: [updateContact])
         }
 
-        #expect(testDatabase.entityManager.entityFetcher.contactEntities()?.isEmpty ?? true)
+        testDatabase.entityManager.performAndWait {
+            #expect(testDatabase.entityManager.entityFetcher.contactEntities()?.isEmpty ?? true)
+        }
     }
 
     @Test("Update contact not found")
@@ -582,7 +661,9 @@ struct ContactProviderTests {
             try contactProvider.update(updates: [updateContact])
         }
 
-        #expect(testDatabase.entityManager.entityFetcher.contactEntities()?.isEmpty ?? true)
+        testDatabase.entityManager.performAndWait {
+            #expect(testDatabase.entityManager.entityFetcher.contactEntities()?.isEmpty ?? true)
+        }
     }
 
     // MARK: setContactDefinedProfilePicture
@@ -620,9 +701,11 @@ struct ContactProviderTests {
 
         try contactProvider.setContactDefinedProfilePicture(identity: identity, profilePicture: profilePicture)
 
-        let contactEntity = try #require(testDatabase.entityManager.entityFetcher.contactEntity(for: identity))
-        let contactImage = try #require(contactEntity.contactImage)
-        #expect(contactImage.data == validImageData)
+        try testDatabase.entityManager.performAndWait {
+            let contactEntity = try #require(testDatabase.entityManager.entityFetcher.contactEntity(for: identity))
+            let contactImage = try #require(contactEntity.contactImage)
+            #expect(contactImage.data == validImageData)
+        }
     }
 
     @Test func `set contact defined profile picture throws contact provider error when data is invalid`() throws {
@@ -656,8 +739,10 @@ struct ContactProviderTests {
 
         try contactProvider.setContactDefinedProfilePicture(identity: identity, profilePicture: nil)
 
-        let contactEntity = try #require(testDatabase.entityManager.entityFetcher.contactEntity(for: identity))
-        #expect(contactEntity.contactImage == nil)
+        try testDatabase.entityManager.performAndWait {
+            let contactEntity = try #require(testDatabase.entityManager.entityFetcher.contactEntity(for: identity))
+            #expect(contactEntity.contactImage == nil)
+        }
     }
 
     @Test func `set contact defined profile picture does nothing when profile picture is nil and no contact image exists`(
@@ -671,8 +756,10 @@ struct ContactProviderTests {
 
         try contactProvider.setContactDefinedProfilePicture(identity: identity, profilePicture: nil)
 
-        let contactEntity = try #require(testDatabase.entityManager.entityFetcher.contactEntity(for: identity))
-        #expect(contactEntity.contactImage == nil)
+        try testDatabase.entityManager.performAndWait {
+            let contactEntity = try #require(testDatabase.entityManager.entityFetcher.contactEntity(for: identity))
+            #expect(contactEntity.contactImage == nil)
+        }
     }
 
     // MARK: setUserDefinedProfilePicture
@@ -709,9 +796,11 @@ struct ContactProviderTests {
 
         try contactProvider.setUserDefinedProfilePicture(identity: identity, profilePicture: profilePicture)
 
-        let contactEntity = try #require(testDatabase.entityManager.entityFetcher.contactEntity(for: identity))
-        let imageData = try #require(contactEntity.imageData)
-        #expect(imageData == validImageData)
+        try testDatabase.entityManager.performAndWait {
+            let contactEntity = try #require(testDatabase.entityManager.entityFetcher.contactEntity(for: identity))
+            let imageData = try #require(contactEntity.imageData)
+            #expect(imageData == validImageData)
+        }
     }
 
     @Test func `set user defined profile picture removes contact image when profile picture is nil`() throws {
@@ -725,8 +814,10 @@ struct ContactProviderTests {
 
         try contactProvider.setUserDefinedProfilePicture(identity: identity, profilePicture: nil)
 
-        let contactEntity = try #require(testDatabase.entityManager.entityFetcher.contactEntity(for: identity))
-        #expect(contactEntity.contactImage == nil)
+        try testDatabase.entityManager.performAndWait {
+            let contactEntity = try #require(testDatabase.entityManager.entityFetcher.contactEntity(for: identity))
+            #expect(contactEntity.contactImage == nil)
+        }
     }
 
     @Test func `set user defined profile picture does nothing when profile picture is nil and no contact image exists`() throws {
@@ -739,8 +830,10 @@ struct ContactProviderTests {
 
         try contactProvider.setUserDefinedProfilePicture(identity: identity, profilePicture: nil)
 
-        let contactEntity = try #require(testDatabase.entityManager.entityFetcher.contactEntity(for: identity))
-        #expect(contactEntity.imageData == nil)
+        try testDatabase.entityManager.performAndWait {
+            let contactEntity = try #require(testDatabase.entityManager.entityFetcher.contactEntity(for: identity))
+            #expect(contactEntity.imageData == nil)
+        }
     }
 
     // MARK: Private functions

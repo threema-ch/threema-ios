@@ -118,7 +118,7 @@ public protocol AppFlavorServiceProtocol {
             m.isSandbox = false
             m.isBusinessApp = true
             m.isWork = false
-            m.isOnPrem = false
+            m.isOnPrem = true
             m.isCustomOnPrem = true
             return m
         }

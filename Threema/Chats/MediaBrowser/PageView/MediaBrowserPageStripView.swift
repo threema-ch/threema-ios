@@ -22,7 +22,7 @@ final class MediaBrowserPageStripView: UIView, UICollectionViewDelegate {
 
     // MARK: - Private properties
 
-    private let mediaManager: MediaBrowserMediaManager
+    private let mediaManager: MediaBrowserItemManager
     private var selectedObjectID: NSManagedObjectID? {
         didSet {
             updateSelectedItemLayout(animated: true)
@@ -63,13 +63,13 @@ final class MediaBrowserPageStripView: UIView, UICollectionViewDelegate {
         collectionView: collectionView
     ) { [weak self] collectionView, indexPath, objectID in
         let cell: MediaBrowserPageStripCell = collectionView.dequeueCell(for: indexPath)
-        cell.thumbnailImage = self?.mediaManager.thumbnailDisplayMessage(for: objectID)?.thumbnailImage
+        cell.thumbnailImage = self?.mediaManager.message(for: objectID, as: ThumbnailDisplayMessage.self)?.thumbnailImage
         return cell
     }
 
     // MARK: - Lifecycle
 
-    init(mediaManager: MediaBrowserMediaManager) {
+    init(mediaManager: MediaBrowserItemManager) {
         self.mediaManager = mediaManager
 
         super.init(frame: .zero)
@@ -263,3 +263,31 @@ private final class MediaBrowserPageStripLayout: UICollectionViewFlowLayout {
         return adjusted
     }
 }
+
+// MARK: - Preview
+
+#if DEBUG
+
+    #Preview {
+        let previewData = MediaBrowserPreviewData()
+        let mediaManager = previewData.makeItemManager(kind: .media)
+        let stripView = MediaBrowserPageStripView(mediaManager: mediaManager)
+        stripView.apply(objectIDs: mediaManager.allObjectIDs, reconfigureIDs: [])
+        stripView.select(mediaManager.allObjectIDs.first, animated: false)
+        stripView.onSelect = { [weak stripView] objectID in
+            stripView?.select(objectID, animated: true)
+        }
+
+        let viewController = UIViewController()
+        viewController.view.backgroundColor = .systemBackground
+        viewController.view.addSubview(stripView)
+        stripView.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            stripView.leadingAnchor.constraint(equalTo: viewController.view.leadingAnchor),
+            stripView.trailingAnchor.constraint(equalTo: viewController.view.trailingAnchor),
+            stripView.centerYAnchor.constraint(equalTo: viewController.view.centerYAnchor),
+        ])
+        return viewController
+    }
+
+#endif

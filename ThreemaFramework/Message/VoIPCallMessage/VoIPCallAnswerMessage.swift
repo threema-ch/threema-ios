@@ -17,7 +17,7 @@ public final class VoIPCallAnswerMessage: NSObject {
         }
     }
     
-    public enum MessageRejectReason: Int, CustomStringConvertible {
+    public enum MessageRejectReason: Int, CustomStringConvertible, Sendable {
         case unknown = 0
        
         @available(*, deprecated, message: "No longer used with 1:1 calls MD support.")
@@ -67,6 +67,7 @@ public final class VoIPCallAnswerMessage: NSObject {
     public var answer: RTCSessionDescription?
     public var completion: (() -> Void)?
     public let callID: VoIPCallID
+    public var date: Date?
     public let rejectReason: MessageRejectReason?
     let features: [String: Any?]?
     public let isVideoAvailable: Bool

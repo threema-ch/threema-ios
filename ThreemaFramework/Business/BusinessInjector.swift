@@ -327,7 +327,11 @@ public final class BusinessInjector: NSObject, FrameworkInjectorProtocol {
                 ),
                 entityManager: backgroundEntityManager,
                 fsmp: fsmp,
-                nonceGuard: nonceGuard as? NSObject
+                nonceGuard: nonceGuard as? NSObject,
+                myIdentityStore: myIdentityStore,
+                userSettings: userSettings,
+                contactStore: contactStore,
+                serverConnector: serverConnector
             )
         }
         return messageProcessorInstance!

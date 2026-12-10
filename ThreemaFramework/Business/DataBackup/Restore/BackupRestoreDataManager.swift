@@ -2,6 +2,7 @@ import DataBackup
 import FileUtility
 import Foundation
 import libthreemaSwift
+import os
 import ThreemaEssentials
 
 /// The Threema ID the backup belongs to has to be on the device first, which is ``BackupRestoreIdentityManager``.
@@ -65,6 +66,10 @@ public final class BackupRestoreDataManager: BackupRestoreDataManagerProtocol {
     public func restore(url: URL, password: String) -> AsyncThrowingStream<DataRestoreProgress, any Error> {
         let (stream, continuation) = AsyncThrowingStream<DataRestoreProgress, any Error>.makeStream()
 
+        // The restore runs inside `performAndWait`, on the context's queue rather than necessarily on this task, so the
+        // cancellation of the task is handed in explicitly.
+        let isCancelled = OSAllocatedUnfairLock(initialState: false)
+
         let task = Task.detached(priority: .userInitiated) { [self] in
             do {
                 // `DataRestore` holds its delegate weakly, so this has to stay in scope for the whole restore.
@@ -94,7 +99,7 @@ public final class BackupRestoreDataManager: BackupRestoreDataManagerProtocol {
                 // `performAndWait` calls inside the providers are fine because Core Data allows them re-entrantly on
                 // the same queue.
                 try entityManager.performAndWait {
-                    try dataRestore.performOnCurrentThread()
+                    try dataRestore.performOnCurrentThread(isCancelled: { isCancelled.withLock { $0 } })
                 }
 
                 continuation.finish()
@@ -105,6 +110,7 @@ public final class BackupRestoreDataManager: BackupRestoreDataManagerProtocol {
         }
 
         continuation.onTermination = { _ in
+            isCancelled.withLock { $0 = true }
             task.cancel()
         }
 

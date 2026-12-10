@@ -179,6 +179,13 @@ struct LocalBackupRestoreView: View {
                         size: .fullWidth,
                         action: model.continueButtonTapped
                     )
+                case .failed where model.isRestartRequired:
+                    ThreemaButton(
+                        title: model.closeAppButtonTitle,
+                        style: .borderedProminent,
+                        size: .fullWidth,
+                        action: model.closeAppButtonTapped
+                    )
                 case .failed:
                     VStack {
                         ThreemaButton(
@@ -217,6 +224,18 @@ struct LocalBackupRestoreView: View {
         LocalBackupRestoreView.Stance.failed.view
     }
 
+    #Preview(LocalBackupRestoreView.Stance.failedRestartRequired.title) {
+        LocalBackupRestoreView.Stance.failedRestartRequired.view
+    }
+
+    #Preview(LocalBackupRestoreView.Stance.failedInBackground.title) {
+        LocalBackupRestoreView.Stance.failedInBackground.view
+    }
+
+    #Preview(LocalBackupRestoreView.Stance.failedInBackgroundRestartRequired.title) {
+        LocalBackupRestoreView.Stance.failedInBackgroundRestartRequired.view
+    }
+
     #Preview("Restoring Backup - Running") {
         PushedPreview(rootTitle: "Enter Recovery Key") {
             LocalBackupRestoreView(
@@ -236,12 +255,18 @@ struct LocalBackupRestoreView: View {
             case inProgress
             case complete
             case failed
+            case failedRestartRequired
+            case failedInBackground
+            case failedInBackgroundRestartRequired
 
             var title: String {
                 switch self {
                 case .inProgress: "Restoring Backup - In Progress"
                 case .complete: "Restoring Backup - Complete"
                 case .failed: "Restoring Backup - Failed"
+                case .failedRestartRequired: "Restoring Backup - Failed, Restart Required"
+                case .failedInBackground: "Restoring Backup - Failed in Background"
+                case .failedInBackgroundRestartRequired: "Restoring Backup - Failed in Background, Restart Required"
                 }
             }
 
@@ -276,6 +301,42 @@ struct LocalBackupRestoreView: View {
                     model.apply(.mock(phase: .polls))
 
                     return model
+
+                case .failedRestartRequired:
+                    return LocalBackupRestoreViewModel(state: .inProgress) { onProgress in
+                        onProgress(.mock(phase: .polls))
+                        throw LocalBackupRestoreViewModel.RestartRequiredError(
+                            underlyingError: PreviewRestoreError.failed
+                        )
+                    }
+
+                case .failedInBackground:
+                    return LocalBackupRestoreViewModel(
+                        state: .inProgress,
+                        foregroundGuard: DataBackupForegroundGuardMock(abortsInBackground: true)
+                    ) { onProgress in
+                        onProgress(.mock(phase: .polls))
+
+                        // Ends only when the guard cancels it.
+                        try await Task.sleep(for: .seconds(60 * 60))
+                    }
+
+                case .failedInBackgroundRestartRequired:
+                    return LocalBackupRestoreViewModel(
+                        state: .inProgress,
+                        foregroundGuard: DataBackupForegroundGuardMock(abortsInBackground: true)
+                    ) { onProgress in
+                        onProgress(.mock(phase: .polls))
+
+                        // Ends only when the guard cancels it, reported like the onboarding coordinator reports a
+                        // restore that already stored data.
+                        do {
+                            try await Task.sleep(for: .seconds(60 * 60))
+                        }
+                        catch {
+                            throw LocalBackupRestoreViewModel.RestartRequiredError(underlyingError: error)
+                        }
+                    }
                 }
             }
         }

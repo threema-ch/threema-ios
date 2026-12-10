@@ -229,6 +229,10 @@ struct LocalBackupCreateBackupView: View {
         LocalBackupCreateBackupView.Stance.failed.view
     }
 
+    #Preview(LocalBackupCreateBackupView.Stance.failedInBackground.title) {
+        LocalBackupCreateBackupView.Stance.failedInBackground.view
+    }
+
     #Preview("Creating Backup - Running") {
         PushedPreview(rootTitle: "Backup Settings") {
             LocalBackupCreateBackupView(
@@ -250,12 +254,14 @@ struct LocalBackupCreateBackupView: View {
             case inProgress
             case complete
             case failed
+            case failedInBackground
 
             var title: String {
                 switch self {
                 case .inProgress: "Creating Backup - In Progress"
                 case .complete: "Creating Backup - Complete"
                 case .failed: "Creating Backup - Failed"
+                case .failedInBackground: "Creating Backup - Failed in Background"
                 }
             }
 
@@ -265,12 +271,15 @@ struct LocalBackupCreateBackupView: View {
                 }
             }
 
+            /// The view starts the backup in `.task`, which never finishes with the idle manager. For
+            /// `.failedInBackground` the guard cancels it there, as if the app had stayed in the background too long.
             @MainActor private func makeModel() -> LocalBackupCreateBackupViewModel {
                 let model = LocalBackupCreateBackupViewModel(
                     manager: BackupCreateManagerMock(
                         currentRecoveryKey: .mockGeneratedKey,
                         createBehavior: .idle
-                    )
+                    ),
+                    foregroundGuard: DataBackupForegroundGuardMock(abortsInBackground: self == .failedInBackground)
                 )
 
                 switch self {
@@ -288,6 +297,9 @@ struct LocalBackupCreateBackupView: View {
                         title: #localize("safe_backup_error_title"),
                         content: BackupCreateManagerMock.MockError.createFailed.localizedDescription
                     )
+
+                case .failedInBackground:
+                    model.apply(DataBackupProgress.mock(phase: .messages))
                 }
 
                 return model

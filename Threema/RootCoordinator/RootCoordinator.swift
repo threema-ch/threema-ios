@@ -132,6 +132,7 @@ final class RootCoordinator: Coordinator {
 
         childCoordinators.append(loadingCoordinator)
         loadingCoordinator.start()
+        launchManager.migrationProgressPresenter = loadingCoordinator
         
         registerScreenshotDetectionObservers()
 

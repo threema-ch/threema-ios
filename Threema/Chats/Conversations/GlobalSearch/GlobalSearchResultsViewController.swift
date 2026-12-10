@@ -6,7 +6,10 @@ final class GlobalSearchResultsViewController: ThemedViewController {
     // MARK: - Private properties
         
     private let entityManager: EntityManager
-    
+    private let userSettings: any UserSettingsProtocol
+    private let settingsStore: any SettingsStoreProtocol
+    private weak var selectionDelegate: (any ConversationSelecting)?
+
     private weak var searchController: UISearchController?
         
     // MARK: - Views
@@ -31,16 +34,31 @@ final class GlobalSearchResultsViewController: ThemedViewController {
         GlobalSearchConversationScope.archived.title,
     ]
        
-    private lazy var dataSource = GlobalSearchDataSource(tableview: tableView, entityManager: entityManager)
-    
+    private lazy var dataSource = GlobalSearchDataSource(
+        tableview: tableView,
+        entityManager: entityManager,
+        userSettings: userSettings,
+        settingsStore: settingsStore
+    )
+
     // MARK: - Lifecycle
-    
+
     /// Create a new chat search results controller
-    /// - Parameter entityManager: Entity manager used to fetch messages shown in search results
+    /// - Parameters:
+    ///   - entityManager: Entity manager used to fetch messages shown in search results
+    ///   - userSettings: Decides whether private chats are searched
+    ///   - settingsStore: Used to render message previews
+    ///   - selectionDelegate: Receives the selected conversation or message
     init(
-        entityManager: EntityManager
+        entityManager: EntityManager,
+        userSettings: any UserSettingsProtocol,
+        settingsStore: any SettingsStoreProtocol,
+        selectionDelegate: (any ConversationSelecting)?
     ) {
         self.entityManager = entityManager
+        self.userSettings = userSettings
+        self.settingsStore = settingsStore
+        self.selectionDelegate = selectionDelegate
         super.init(nibName: nil, bundle: nil)
     }
     
@@ -166,28 +184,19 @@ extension GlobalSearchResultsViewController: UITableViewDelegate {
                     .existingObject(with: conversationID) as? ConversationEntity else {
                     return
                 }
-                
-                let info: Dictionary = [kKeyConversation: conversation]
-                NotificationCenter.default.post(
-                    name: NSNotification.Name(kNotificationShowConversation),
-                    object: nil,
-                    userInfo: info
-                )
+
+                self.selectionDelegate?.didSelectConversation(conversation: conversation)
             }
         }
-        
+
         if case let .message(messageID) = dataSource.itemIdentifier(for: indexPath) {
             entityManager.performAndWait {
                 guard let message = self.entityManager.entityFetcher
                     .existingObject(with: messageID) as? BaseMessageEntity else {
                     return
                 }
-                let info: [AnyHashable: Any] = [kKeyConversation: message.conversation, kKeyMessage: message]
-                NotificationCenter.default.post(
-                    name: NSNotification.Name(kNotificationShowConversation),
-                    object: nil,
-                    userInfo: info
-                )
+
+                self.selectionDelegate?.didSelectMessage(message, in: message.conversation)
             }
         }
     }

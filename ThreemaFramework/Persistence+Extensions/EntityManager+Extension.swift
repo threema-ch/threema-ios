@@ -260,6 +260,29 @@ extension EntityManager {
         publicKey: Data,
         sortOrderFirstName: Bool
     ) throws -> ContactEntity {
+        try getOrCreateContact(
+            identity: identity,
+            publicKey: publicKey,
+            sortOrderFirstName: sortOrderFirstName,
+            afterCurrentDBContextLookup: { }
+        )
+    }
+
+    /// Looking for existing contact in current and in main DB context or insert new contact entity it was not found.
+    ///
+    /// - Parameters:
+    ///   - identity: Threema Identity
+    ///   - publicKey: Fetched public key of the identity
+    ///   - sortOrderFirstName: User setting
+    ///   - afterCurrentDBContextLookup: Called after the lookup in the current DB context, before the lookup in the
+    ///     main DB context. A contact can be inserted in the main DB context in between.
+    ///  - Returns: Inserted contact entity
+    func getOrCreateContact(
+        identity: String,
+        publicKey: Data,
+        sortOrderFirstName: Bool,
+        afterCurrentDBContextLookup: () -> Void
+    ) throws -> ContactEntity {
 
         // Get DB object `ContactEntity` from particular entity fetcher
         func getContactEntity(for identity: String, fetcher: EntityFetcher) -> ContactEntity? {
@@ -270,6 +293,11 @@ extension EntityManager {
             var contactEntity: ContactEntity? = dbContext.current.performAndWait {
                 getContactEntity(for: identity, fetcher: self.entityFetcher)
             }
+
+            // Just for testing reason
+            #if DEBUG
+                afterCurrentDBContextLookup()
+            #endif
 
             if contactEntity == nil, !isMainDBContext {
                 DDLogNotice("Looking for the contact entity \(identity) on main DB context")
@@ -364,6 +392,35 @@ extension EntityManager {
         thumbnail: UIImage?,
         myIdentity: String?
     ) throws -> BaseMessageEntity {
+        try getOrCreateMessage(
+            for: abstractMessage,
+            sender: sender,
+            conversation: conversation,
+            thumbnail: thumbnail,
+            myIdentity: myIdentity,
+            afterCurrentDBContextLookup: { }
+        )
+    }
+
+    /// Looking for existing message in current and in main DB context or creating new message it was not found.
+    ///
+    /// - Parameters:
+    ///   - abstractMessage: Get or create message from DB for that message
+    ///   - sender: Is only necessary for group message and I'm not the sender
+    ///   - conversation: Search or insert message in this conversation
+    ///   - thumbnail: Is needed to create deprecated `VideoMessageEntity`, because thumbnail is not optional
+    ///   - afterCurrentDBContextLookup: Called after the lookup in the current DB context, before the lookup in the
+    ///     main DB context. A message can be inserted in the main DB context in between.
+    /// - Returns: Existing or new (unsaved) message from DB
+    /// - Throws: ThreemaProtocolError.messageAlreadyProcessed, TaskExecutionError.messageTypeMismatch
+    func getOrCreateMessage(
+        for abstractMessage: AbstractMessage,
+        sender: ContactEntity?,
+        conversation: ConversationEntity,
+        thumbnail: UIImage?,
+        myIdentity: String?,
+        afterCurrentDBContextLookup: () -> Void
+    ) throws -> BaseMessageEntity {
         assert(abstractMessage.fromIdentity != nil, "Sender identity is needed to calculating sending direction")
 
         // Get DB objects BaseMessageEntity from particular entity fetcher
@@ -381,6 +438,11 @@ extension EntityManager {
                     throw ThreemaProtocolError.messageAlreadyProcessed
                 }
             }
+
+            // Just for testing reason
+            #if DEBUG
+                afterCurrentDBContextLookup()
+            #endif
 
             if message == nil, !isMainDBContext {
                 DDLogNotice("Looking for the message \(abstractMessage.messageID.hexString) on main DB context")

@@ -7,13 +7,6 @@ import ThreemaEssentials
 /// ```
 /// mock.hasResult = .success(true)
 /// ```
-/// Or dynamic behavior
-/// ```
-/// mock.getManyHandler = { index in
-///     if index == 0 { return [nonce1, nonce2] }
-///     return []
-/// }
-/// ```
 final class NonceProviderMock: libthreemaSwift.NonceProvider, @unchecked Sendable {
 
     typealias HashedNonce = libthreemaSwift.HashedNonce
@@ -30,7 +23,6 @@ final class NonceProviderMock: libthreemaSwift.NonceProvider, @unchecked Sendabl
     @Atomic var getManyResult: Result<[HashedNonce], Error> = .success([])
     @Atomic var addManyError: Error?
     @Atomic var hasHandler: ((HashedNonce) throws -> Bool)?
-    @Atomic var getManyHandler: ((UInt64) throws -> [HashedNonce])?
     @Atomic var addManyHandler: (([HashedNonce]) throws -> Void)?
 
     // MARK: - API
@@ -58,13 +50,13 @@ final class NonceProviderMock: libthreemaSwift.NonceProvider, @unchecked Sendabl
         }
     }
 
-    func getMany(batchIndex: UInt64) throws -> [HashedNonce] {
-        $getManyCalls.append(batchIndex)
+    func getIterator() throws -> any libthreemaSwift.NonceIterator {
+        NonceIteratorMock()
+    }
 
-        if let handler = getManyHandler {
-            return try handler(batchIndex)
+    private final class NonceIteratorMock: libthreemaSwift.NonceIterator {
+        func next() throws -> [HashedNonce]? {
+            nil
         }
-
-        return try getManyResult.get()
     }
 }

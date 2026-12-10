@@ -16,21 +16,17 @@ import ThreemaMacros
 ///     - Document the function and describe what is migrated
 ///     - Check if the migration is as fast as possible and reduces resource usage (e.g. memory): E.g. for Core Data
 ///       operations use batch (`NSBatch...`) and try to load the least amount of Core Data-Objects possible.
-/// 3. Call the migration in `run()`
+/// 3. Add the version and the function to the end of `steps`
 /// 4. Extend the `AppMigrationTests` with the new migration
 ///
 /// ```swift
 /// ...
-/// func run() {
-///     do {
-///         if migratedTo < .v4_8 {
-///             try migrateTo4_8()
-///             migratedTo = .v4_8
-///         }
-///         if migratedTo < .v4_9 {
-///             try migratedTo4_9()
-///             migratedTo = .v4_9
-///         }
+/// private static var steps: [Step] {
+///     [
+///         ...
+///         (.v4_9, AppMigration.migrateTo4_9),
+///     ]
+/// }
 /// ...
 ///
 /// /// Migrate to version 4.9:
@@ -44,6 +40,10 @@ import ThreemaMacros
 /// }
 /// ```
 final class AppMigration {
+
+    /// A migration step: the version it migrates to and its function. Versions without a function only have a files
+    /// migration (see `AppFilesMigration`), so only the version is recorded.
+    private typealias Step = (version: AppMigrationVersion, migrate: ((AppMigration) -> () throws -> Void)?)
 
     /// Where the push notification encryption key was stored before the migration to 7.4
     static let legacyPushEncryptionKeyUserDefaultsKey = "PushNotificationEncryptionKey"
@@ -88,7 +88,9 @@ final class AppMigration {
     ///
     /// Errors thrown by `run` are always `NSErrors` i.e. they are directly usable by `ErrorHandler.abortWithError()`
     /// function.
-    func run() throws {
+    ///
+    /// - Parameter onStepFinished: Called after each step counted by `pendingStepCount(userSettings:)`
+    func run(onStepFinished: () -> Void = { }) throws {
         // We do not perform migrations in safe mode
         guard !SettingsBundleHelper.safeMode else {
             DDLogNotice("[AppMigration] safe mode enabled no migrations will be performed")
@@ -101,109 +103,27 @@ final class AppMigration {
             return
         }
 
+        let isFilesMigrationPending = AppFilesMigration.isPending(migratedTo: migratedTo)
+
         // Do app files migration before files might be used by business services
         let appFilesMigration = AppFilesMigration(migratedTo: migratedTo)
         try appFilesMigration.run()
 
-        do {
-            if migratedTo < .v4_8 {
-                try migrateTo4_8()
-                migratedTo = .v4_8
-            }
-            if migratedTo < .v5_1 {
-                try migrateTo5_1()
-                migratedTo = .v5_1
-            }
-            if migratedTo < .v5_2 {
-                try migrateTo5_2()
-                migratedTo = .v5_2
-            }
-            if migratedTo < .v5_3_1 {
-                // This migration can throw errors of kind `SQLDHSessionStore.SQLDHSessionStoreMigrationError` which
-                // are rethrown here
-                try migrateTo5_3_1()
-                migratedTo = .v5_3_1
-            }
-            if migratedTo < .v5_4 {
-                // This migration can throw errors of kind `SQLDHSessionStore.SQLDHSessionStoreMigrationError` which
-                // are rethrown here
-                try migrateTo5_4()
-                migratedTo = .v5_4
-            }
-            if migratedTo < .v5_5 {
-                try migrateTo5_5()
-                migratedTo = .v5_5
-            }
-            if migratedTo < .v5_6 {
-                try migrateTo5_6()
-                migratedTo = .v5_6
-            }
-            if migratedTo < .v5_7 {
-                try migrateTo5_7()
-                migratedTo = .v5_7
-            }
-            if migratedTo < .v5_9 {
-                try migrateTo5_9()
-                migratedTo = .v5_9
-            }
-            if migratedTo < .v5_9_2 {
-                try migrateTo5_9_2()
-                migratedTo = .v5_9_2
-            }
-            if migratedTo < .v6_0 {
-                try migrateTo6_0()
-                migratedTo = .v6_0
-            }
-            if migratedTo < .v6_2 {
-                try migrateTo6_2()
-                migratedTo = .v6_2
-            }
-            if migratedTo < .v6_2_1 {
-                // Only a files migration is run
-                migratedTo = .v6_2_1
-            }
-            if migratedTo < .v6_3 {
-                // Only a files migration is run
-                migratedTo = .v6_3
-            }
-            if migratedTo < .v6_6 {
-                try migrateTo6_6()
-                migratedTo = .v6_6
-            }
-            if migratedTo < .v6_8_8 {
-                try migrateTo6_8_8()
-                migratedTo = .v6_8_8
-            }
-            if migratedTo < .v6_9 {
-                try migrateTo6_9()
-                migratedTo = .v6_9
-            }
-            if migratedTo < .v7_0_4 {
-                try migrateTo7_0_4()
-                migratedTo = .v7_0_4
-            }
-            if migratedTo < .v7_1 {
-                try migrateTo7_1()
-                migratedTo = .v7_1
-            }
-            if migratedTo < .v7_3 {
-                try migrateTo7_3()
-                migratedTo = .v7_3
-            }
-            if migratedTo < .v7_4 {
-                try migrateTo7_4()
-                migratedTo = .v7_4
-            }
-            if migratedTo < .v7_5 {
-                try migrateTo7_5()
-                migratedTo = .v7_5
-            }
-            if migratedTo < .v7_6 {
-                try migrateTo7_6()
-                migratedTo = .v7_6
-            }
+        if isFilesMigrationPending {
+            onStepFinished()
+        }
 
-            // Add here a check if migration is necessary for a particular version...
+        do {
+            for step in AppMigration.steps where migratedTo < step.version {
+                guard let migrate = step.migrate else {
+                    migratedTo = step.version
+                    continue
+                }
+
+                try migrate(self)()
+                migratedTo = step.version
+                onStepFinished()
+            }
         }
         catch {
             DDLogError("[AppMigration] (last migrated version \(migratedTo)) failed: \(error)")
@@ -229,11 +149,69 @@ final class AppMigration {
         }
     }
 
+    /// Number of steps `run(onStepFinished:)` reports: the files migration if pending and every pending step with a
+    /// function
+    ///
+    /// Only reads `userSettings`, so it can run before the database migration.
+    static func pendingStepCount(userSettings: UserSettingsProtocol) -> Int {
+        guard !SettingsBundleHelper.safeMode else {
+            return 0
+        }
+
+        // After a downgrade `run()` runs all migrations again, see
+        // `AppMigrationVersion.isMigrationRequired(userSettings:)`
+        let migratedTo =
+            if userSettings.appMigratedToVersion > AppMigrationVersion.latestVersion.rawValue {
+                AppMigrationVersion.none
+            }
+            else {
+                AppMigrationVersion(rawValue: userSettings.appMigratedToVersion) ?? .none
+            }
+        let filesStepCount = AppFilesMigration.isPending(migratedTo: migratedTo) ? 1 : 0
+        let appStepCount = steps.filter { $0.migrate != nil && migratedTo < $0.version }.count
+
+        return filesStepCount + appStepCount
+    }
+
     func updateAppMigrationVersionToLatest() {
         businessInjector.userSettings.appMigratedToVersion = AppMigrationVersion.latestVersion.rawValue
     }
 
-    // Add here migration function for particular version...
+    // MARK: - Steps
+
+    /// All steps in the order they run
+    private static var steps: [Step] {
+        [
+            (.v4_8, AppMigration.migrateTo4_8),
+            (.v5_1, AppMigration.migrateTo5_1),
+            (.v5_2, AppMigration.migrateTo5_2),
+            // Can throw errors of kind `SQLDHSessionStore.SQLDHSessionStoreMigrationError`, which `run()` rethrows
+            (.v5_3_1, AppMigration.migrateTo5_3_1),
+            // Can throw errors of kind `SQLDHSessionStore.SQLDHSessionStoreMigrationError`, which `run()` rethrows
+            (.v5_4, AppMigration.migrateTo5_4),
+            (.v5_5, AppMigration.migrateTo5_5),
+            (.v5_6, AppMigration.migrateTo5_6),
+            (.v5_7, AppMigration.migrateTo5_7),
+            (.v5_9, AppMigration.migrateTo5_9),
+            (.v5_9_2, AppMigration.migrateTo5_9_2),
+            (.v6_0, AppMigration.migrateTo6_0),
+            (.v6_2, AppMigration.migrateTo6_2),
+            (.v6_2_1, nil),
+            (.v6_3, nil),
+            (.v6_6, AppMigration.migrateTo6_6),
+            (.v6_8_8, AppMigration.migrateTo6_8_8),
+            (.v6_9, AppMigration.migrateTo6_9),
+            (.v7_0_4, AppMigration.migrateTo7_0_4),
+            (.v7_1, AppMigration.migrateTo7_1),
+            (.v7_3, AppMigration.migrateTo7_3),
+            (.v7_4, AppMigration.migrateTo7_4),
+            (.v7_5, AppMigration.migrateTo7_5),
+            (.v7_6, AppMigration.migrateTo7_6),
+            // Add new steps here...
+        ]
+    }
+
+    // MARK: - Migrations
 
     /// Migrate to version 4.8:
     /// - Check protection on my identity store

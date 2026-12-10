@@ -417,6 +417,7 @@ final class GroupTests: XCTestCase {
         }
     }
     
+    @MainActor
     func testSortedFirstNameMembersMeCreator() async throws {
         let myIdentityStoreMock = MyIdentityStoreMock(
             identity: "ECHOECHO",
@@ -427,23 +428,23 @@ final class GroupTests: XCTestCase {
         let userSettings = UserSettingsMock()
         let groupPhotoSenderMock = GroupPhotoSenderMock()
 
-        var members = [ContactEntity]()
+        let memberIdentities: Set<String> = dbPreparer.save {
+            let member01 = dbPreparer.createContact(
+                publicKey: BytesUtility.generatePublicKey(),
+                identity: "MEMBER01"
+            )
+            member01.setLastName(to: "Muster", sortOrderFirstName: true)
+            member01.setFirstName(to: "Hans", sortOrderFirstName: true)
 
-        let member01 = dbPreparer.createContact(
-            publicKey: BytesUtility.generatePublicKey(),
-            identity: "MEMBER01"
-        )
-        member01.setLastName(to: "Muster", sortOrderFirstName: true)
-        member01.setFirstName(to: "Hans", sortOrderFirstName: true)
-        members.append(member01)
+            let member02 = dbPreparer.createContact(
+                publicKey: BytesUtility.generatePublicKey(),
+                identity: "MEMBER02"
+            )
+            member02.setLastName(to: "Xmen", sortOrderFirstName: true)
+            member02.setFirstName(to: "Amy", sortOrderFirstName: true)
 
-        let member02 = dbPreparer.createContact(
-            publicKey: BytesUtility.generatePublicKey(),
-            identity: "MEMBER02"
-        )
-        member02.setLastName(to: "Xmen", sortOrderFirstName: true)
-        member02.setFirstName(to: "Amy", sortOrderFirstName: true)
-        members.append(member02)
+            return Set([member01, member02].map(\.identity))
+        }
 
         let groupManager = GroupManager(
             myIdentityStore: myIdentityStoreMock,
@@ -463,7 +464,7 @@ final class GroupTests: XCTestCase {
 
         let group = try await groupManager.createOrUpdateDB(
             for: groupIdentity,
-            members: Set(members.map(\.identity).compactMap(\.self)),
+            members: memberIdentities,
             systemMessageDate: Date(),
             sourceCaller: .local
         )
@@ -497,6 +498,7 @@ final class GroupTests: XCTestCase {
         }
     }
 
+    @MainActor
     func testSortedLastNameMembersMeCreator() async throws {
         let myIdentityStoreMock = MyIdentityStoreMock(
             identity: "ECHOECHO",
@@ -508,23 +510,23 @@ final class GroupTests: XCTestCase {
         userSettings.sortOrderFirstName = false
         let groupPhotoSenderMock = GroupPhotoSenderMock()
 
-        var members = [ContactEntity]()
+        let memberIdentities: Set<String> = dbPreparer.save {
+            let member01 = dbPreparer.createContact(
+                publicKey: BytesUtility.generatePublicKey(),
+                identity: "MEMBER01"
+            )
+            member01.setLastName(to: "Muster", sortOrderFirstName: true)
+            member01.setFirstName(to: "Hans", sortOrderFirstName: true)
 
-        let member01 = dbPreparer.createContact(
-            publicKey: BytesUtility.generatePublicKey(),
-            identity: "MEMBER01"
-        )
-        member01.setLastName(to: "Muster", sortOrderFirstName: true)
-        member01.setFirstName(to: "Hans", sortOrderFirstName: true)
-        members.append(member01)
+            let member02 = dbPreparer.createContact(
+                publicKey: BytesUtility.generatePublicKey(),
+                identity: "MEMBER02"
+            )
+            member02.setLastName(to: "Xmen", sortOrderFirstName: true)
+            member02.setFirstName(to: "Amy", sortOrderFirstName: true)
 
-        let member02 = dbPreparer.createContact(
-            publicKey: BytesUtility.generatePublicKey(),
-            identity: "MEMBER02"
-        )
-        member02.setLastName(to: "Xmen", sortOrderFirstName: true)
-        member02.setFirstName(to: "Amy", sortOrderFirstName: true)
-        members.append(member02)
+            return Set([member01, member02].map(\.identity))
+        }
 
         let groupManager = GroupManager(
             myIdentityStore: myIdentityStoreMock,
@@ -544,7 +546,7 @@ final class GroupTests: XCTestCase {
 
         let group = try await groupManager.createOrUpdateDB(
             for: groupIdentity,
-            members: Set(members.map(\.identity).compactMap(\.self)),
+            members: memberIdentities,
             systemMessageDate: Date(),
             sourceCaller: .local
         )

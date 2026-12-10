@@ -105,6 +105,42 @@ final class MessageReceiverTests: XCTestCase {
         XCTAssertEqual(.unspecified, result.first?.platform)
     }
 
+    func testRequestDevicesInfoResponseTimeout() throws {
+        let serverConnectorMock = ServerConnectorMock(
+            connectionState: .loggedIn,
+            deviceID: deviceID,
+            deviceGroupKeys: deviceGroupKeys
+        )
+
+        let userSettingsMock = UserSettingsMock()
+        userSettingsMock.enableMultiDevice = true
+
+        let expec = expectation(description: "request devices info")
+
+        var resultError: Error?
+
+        let messageReceiver = MessageReceiver(
+            serverConnector: serverConnectorMock,
+            userSettings: userSettingsMock,
+            mediatorMessageProtocol: mediatorMessageProtocol,
+            scheduleResponseTimeout: { timeoutHandler in timeoutHandler() }
+        )
+        messageReceiver.requestDevicesInfo(thisDeviceID: serverConnectorMock.deviceID!)
+            .done { _ in
+                expec.fulfill()
+            }
+            .catch { error in
+                resultError = error
+                expec.fulfill()
+            }
+
+        wait(for: [expec], timeout: 6)
+
+        let result = try XCTUnwrap(resultError as? MessageReceiverError)
+        XCTAssertEqual(.responseTimeout, result)
+        XCTAssertNil(serverConnectorMock.messageListenerDelegate)
+    }
+
     func testRequestDropDeviceMultiDeviceNotActivated() throws {
         let expec = expectation(description: "request drop device")
 

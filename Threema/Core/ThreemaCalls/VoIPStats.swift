@@ -1,4 +1,5 @@
 import Foundation
+import WebRTC
 
 protocol VoIPStatsRepresentation {
     func getShortRepresentation() -> String

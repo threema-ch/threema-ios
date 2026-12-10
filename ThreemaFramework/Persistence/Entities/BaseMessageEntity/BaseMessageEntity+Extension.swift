@@ -26,4 +26,13 @@ extension BaseMessageEntity {
     @objc public func contentToCheckForMentions() -> String? {
         nil
     }
+
+    /// We prefer `date` to sort messages according to the date they appear on the device and not
+    /// in the order they are send out. `remoteSentDate` is a fallback in case `date` is not around.
+    static func displaySortDescriptors(ascending: Bool) -> [NSSortDescriptor] {
+        [
+            NSSortDescriptor(keyPath: \BaseMessageEntity.date, ascending: ascending),
+            NSSortDescriptor(keyPath: \BaseMessageEntity.remoteSentDate, ascending: ascending),
+        ]
+    }
 }

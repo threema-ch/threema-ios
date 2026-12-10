@@ -86,8 +86,11 @@ final class AppSetupStepsTests: XCTestCase {
         )
         try await appSetupSteps.run()
         
-        // wait 2 seconds because own group restore run in a own task
-        _ = XCTWaiter.wait(for: [expectation(description: "Wait for task; sync own groups")], timeout: 2.0)
+        // Own group sync runs in its own task
+        let ownGroupSyncDeadline = Date.now.addingTimeInterval(2)
+        while groupManagerMock.syncCalls.isEmpty, Date.now < ownGroupSyncDeadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         
         // Validate
         

@@ -310,7 +310,6 @@ final class VoIPCallStateManager: NSObject {
                 let hangup = VoIPCallHangupMessage(
                     contactIdentity: callPartnerIdentity,
                     callID: callID,
-                    duration: nil,
                     isOutgoing: false
                 )
                 self.incomingCallHangup(hangup: hangup)
@@ -336,6 +335,12 @@ final class VoIPCallStateManager: NSObject {
             )
             assertionFailure()
             return
+        }
+
+        // Recorded when enqueued, as processing can drop elements, e.g. of calls not running here.
+        // Not in `prependCallQueueElement(_:)`, which re-enqueues an already recorded element.
+        if let message = element as? VoIPCallMessageProtocol {
+            CallTracker.shared.record(message, origin: CallRecord.Origin(inbound: message))
         }
 
         let callQueueCount = callQueueQueue.sync {

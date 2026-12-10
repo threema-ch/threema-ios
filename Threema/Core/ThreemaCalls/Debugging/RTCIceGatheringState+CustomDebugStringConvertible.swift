@@ -1,3 +1,5 @@
+import WebRTC
+
 extension RTCIceGatheringState: @retroactive CustomDebugStringConvertible {
     public var debugDescription: String {
         switch self {

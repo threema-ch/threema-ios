@@ -51,6 +51,11 @@ public final class EntityFetcher: NSObject {
     
     // Functions
     
+    /// All calls, oldest first. There are at most two weeks' worth, see `deleteMissedCallsCacheOlderThanTwoWeeks()`.
+    func callEntities() -> [CallEntity]? {
+        fetchEntities(entityName: "Call", sortDescriptors: [NSSortDescriptor(key: "date", ascending: true)])
+    }
+
     public func callEntities(with identity: String, and callID: UInt32) -> [CallEntity]? {
         let sortDescriptors = [NSSortDescriptor(key: "date", ascending: true)]
         let twoWeeksAgo = Date().addingTimeInterval(-60 * 60 * 24 * 14)
@@ -165,7 +170,7 @@ public final class EntityFetcher: NSObject {
         fetchEntities(entityName: "Nonce")
     }
 
-    // Fetches `NonceEntity` objects using deterministic ordering with pagination.
+    /// Fetches `NonceEntity` objects using deterministic ordering with pagination.
     ///
     /// Results are sorted to ensure stable and reproducible ordering across calls,
     /// which is required for correct batching behavior. Ordering is applied using
@@ -178,9 +183,9 @@ public final class EntityFetcher: NSObject {
     /// - Parameters:
     ///   - offset: The number of initial entities to skip. Used for pagination.
     ///   - limit: The maximum number of entities to return. A value of `0` means no limit.
-    /// - Returns: An optional array of `NonceEntity` objects. Returns `nil` if the fetch fails.
+    /// - Returns: An array of `NonceEntity` objects. Returns `nil` if the fetch fails.
     /// - Throws: `EntityCreatorError.missingData` or fetch errors
-    public func nonceEntities(offset: Int, limit: Int) throws -> [NonceEntity]? {
+    public func nonceEntities(offset: Int, limit: Int) throws -> [NonceEntity] {
         let sortDescriptors = [
             NSSortDescriptor(key: "nonce", ascending: true),
         ]

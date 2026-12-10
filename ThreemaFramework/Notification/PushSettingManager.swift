@@ -184,12 +184,9 @@ public actor PushSettingManager: PushSettingManagerProtocol {
                         taskManager: taskManager,
                         groupManager: groupManager
                     )
-                    var pushSetting = pushSetting
                     await mediatorSyncableGroup.updateNotificationTrigger(
                         identity: groupIdentity,
-                        type: pushSetting.type,
-                        expiresAt: pushSetting.periodOffTillDate,
-                        mentioned: pushSetting.mentioned
+                        pushSetting: pushSetting
                     )
                     await mediatorSyncableGroup.sync(syncAction: .update)
                 }

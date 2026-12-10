@@ -6,9 +6,44 @@ import Foundation
 /// If an integrity violation is detected, the app ends with a fatal error.
 /// In some less severe cases, a warning is logged.
 public final class ThreemaManagedObjectContext: NSManagedObjectContext {
+    /// Crypto for encrypted fields of objects in this context
+    let entityCryptoManager: EntityCryptoManager
+
+    /// Set while `rollback()` is executing so `delete(_:)` skips its integrity validation:
+    /// discarding freshly-inserted objects during a rollback is not an integrity violation.
+    ///
+    /// Only ever read/written on this context's own queue — all mutating access goes through
+    /// `EntityManager`'s `perform*`/`save()`/`rollback()`/`fullRollback()`, which are confined to the
+    /// context queue — so a plain `Bool` is sufficient and no cross-thread synchronization is needed.
+    private var isRollback = false
+
+    // MARK: - Lifecycle
+
+    /// Create a new context
+    /// - Parameters:
+    ///   - concurrencyType: Concurrency type of the context
+    ///   - entityCryptoManager: Crypto for encrypted fields of objects in this context
+    init(
+        concurrencyType: NSManagedObjectContextConcurrencyType,
+        entityCryptoManager: EntityCryptoManager = .shared
+    ) {
+        self.entityCryptoManager = entityCryptoManager
+        super.init(concurrencyType: concurrencyType)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("\(#function) not implemented")
+    }
+
     // MARK: - Overrides
 
     override public func delete(_ object: NSManagedObject) {
+        guard !isRollback else {
+            super.delete(object)
+            return
+        }
+
         if let conversation = object as? ConversationEntity {
             delete(conversation)
         }
@@ -21,6 +56,12 @@ public final class ThreemaManagedObjectContext: NSManagedObjectContext {
         else {
             super.delete(object)
         }
+    }
+
+    override public func rollback() {
+        isRollback = true
+        defer { isRollback = false }
+        super.rollback()
     }
 
     // MARK: - Private Helper Function

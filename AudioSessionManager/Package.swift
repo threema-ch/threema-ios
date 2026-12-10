@@ -61,7 +61,11 @@ let package = Package(
                 .enableUpcomingFeature("ExistentialAny"),
             ]
         ),
-        .binaryTarget(name: "WebRTC", path: "../WebRTC.xcframework"),
+        .binaryTarget(
+            name: "WebRTC",
+            url: "https://oss.threema.ch/ios/webrtc/149.1.1/WebRTC.xcframework.zip",
+            checksum: "7999f813ae5dae39d2012f4127acb128fc51fa82266a65de689bae0ae7b1a299"
+        ),
         .testTarget(
             name: "AudioSessionManagerTests",
             dependencies: [

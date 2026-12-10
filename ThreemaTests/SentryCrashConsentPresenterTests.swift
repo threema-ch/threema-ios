@@ -1,4 +1,4 @@
-import Sentry
+import SentrySwift
 import Testing
 @testable import Threema
 
@@ -12,7 +12,7 @@ struct SentryCrashConsentPresenterTests {
         let fake = FakePresenter()
         let presenter = SentryCrashConsentPresenter(present: fake.present, scheduleRetry: { _ in })
 
-        presenter.enqueue(Sentry.Event(), eventID: "a") { _ in }
+        presenter.enqueue(SentryHeaders.Event(), eventID: "a") { _ in }
 
         #expect(fake.presentCount == 1)
     }
@@ -23,7 +23,7 @@ struct SentryCrashConsentPresenterTests {
         let presenter = SentryCrashConsentPresenter(present: fake.present, scheduleRetry: { _ in })
 
         var received: SentryCrashConsentPresenter.Decision?
-        presenter.enqueue(Sentry.Event(), eventID: "a") { received = $0 }
+        presenter.enqueue(SentryHeaders.Event(), eventID: "a") { received = $0 }
 
         fake.answer(SentryCrashConsentPresenter.Decision(send: true, comment: "hi"))
 
@@ -36,8 +36,8 @@ struct SentryCrashConsentPresenterTests {
         let fake = FakePresenter()
         let presenter = SentryCrashConsentPresenter(present: fake.present, scheduleRetry: { _ in })
 
-        presenter.enqueue(Sentry.Event(), eventID: "a") { _ in }
-        presenter.enqueue(Sentry.Event(), eventID: "b") { _ in }
+        presenter.enqueue(SentryHeaders.Event(), eventID: "a") { _ in }
+        presenter.enqueue(SentryHeaders.Event(), eventID: "b") { _ in }
 
         #expect(fake.presentCount == 1)
     }
@@ -47,8 +47,8 @@ struct SentryCrashConsentPresenterTests {
         let fake = FakePresenter()
         let presenter = SentryCrashConsentPresenter(present: fake.present, scheduleRetry: { _ in })
 
-        presenter.enqueue(Sentry.Event(), eventID: "a") { _ in }
-        presenter.enqueue(Sentry.Event(), eventID: "b") { _ in }
+        presenter.enqueue(SentryHeaders.Event(), eventID: "a") { _ in }
+        presenter.enqueue(SentryHeaders.Event(), eventID: "b") { _ in }
 
         fake.answer(SentryCrashConsentPresenter.Decision(send: false, comment: nil))
 
@@ -60,8 +60,8 @@ struct SentryCrashConsentPresenterTests {
         let fake = FakePresenter()
         let presenter = SentryCrashConsentPresenter(present: fake.present, scheduleRetry: { _ in })
 
-        presenter.enqueue(Sentry.Event(), eventID: "a") { _ in }
-        presenter.enqueue(Sentry.Event(), eventID: "a") { _ in }
+        presenter.enqueue(SentryHeaders.Event(), eventID: "a") { _ in }
+        presenter.enqueue(SentryHeaders.Event(), eventID: "a") { _ in }
 
         fake.answer(SentryCrashConsentPresenter.Decision(send: false, comment: nil))
 
@@ -75,8 +75,8 @@ struct SentryCrashConsentPresenterTests {
         let presenter = SentryCrashConsentPresenter(present: fake.present, scheduleRetry: { _ in })
 
         var answers = 0
-        presenter.enqueue(Sentry.Event(), eventID: "a") { _ in answers += 1 }
-        presenter.enqueue(Sentry.Event(), eventID: "a") { _ in answers += 1 }
+        presenter.enqueue(SentryHeaders.Event(), eventID: "a") { _ in answers += 1 }
+        presenter.enqueue(SentryHeaders.Event(), eventID: "a") { _ in answers += 1 }
 
         fake.answer(SentryCrashConsentPresenter.Decision(send: true, comment: nil))
 
@@ -93,7 +93,7 @@ struct SentryCrashConsentPresenterTests {
         let presenter = SentryCrashConsentPresenter(present: fake.present, scheduleRetry: retries.schedule)
 
         var answered = false
-        presenter.enqueue(Sentry.Event(), eventID: "a") { _ in answered = true }
+        presenter.enqueue(SentryHeaders.Event(), eventID: "a") { _ in answered = true }
 
         #expect(fake.presentCount == 1)
         #expect(retries.count == 1)
@@ -107,7 +107,7 @@ struct SentryCrashConsentPresenterTests {
         let retries = RetryRecorder()
         let presenter = SentryCrashConsentPresenter(present: fake.present, scheduleRetry: retries.schedule)
 
-        presenter.enqueue(Sentry.Event(), eventID: "a") { _ in }
+        presenter.enqueue(SentryHeaders.Event(), eventID: "a") { _ in }
         #expect(fake.presentCount == 1)
 
         fake.canPresent = true
@@ -123,7 +123,7 @@ struct SentryCrashConsentPresenterTests {
         let retries = RetryRecorder()
         let presenter = SentryCrashConsentPresenter(present: fake.present, scheduleRetry: retries.schedule)
 
-        presenter.enqueue(Sentry.Event(), eventID: "a") { _ in }
+        presenter.enqueue(SentryHeaders.Event(), eventID: "a") { _ in }
 
         var iterations = 0
         while iterations < 1000 {
@@ -145,7 +145,7 @@ struct SentryCrashConsentPresenterTests {
         fake.canPresent = false
         let presenter = SentryCrashConsentPresenter(present: fake.present, scheduleRetry: { _ in })
 
-        presenter.enqueue(Sentry.Event(), eventID: "a") { _ in }
+        presenter.enqueue(SentryHeaders.Event(), eventID: "a") { _ in }
         #expect(fake.presentCount == 1)
 
         fake.canPresent = true

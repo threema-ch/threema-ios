@@ -24,6 +24,7 @@ pub struct DataBackupProviders {
     pub groups: Arc<dyn GroupProvider>,
     pub distribution_lists: Arc<dyn DistributionListProvider>,
     pub csp_nonces: Arc<dyn NonceProvider>,
+    pub d2d_nonces: Arc<dyn NonceProvider>,
     pub polls: Arc<dyn PollProvider>,
     pub conversations: Arc<dyn ConversationProvider>,
 }
@@ -36,6 +37,7 @@ impl From<DataBackupProviders> for data_backup::task::DataBackupProviders {
             groups: Arc::new(Mutex::new(providers.groups)),
             distribution_lists: Arc::new(Mutex::new(providers.distribution_lists)),
             csp_nonces: Arc::new(Mutex::new(providers.csp_nonces)),
+            d2d_nonces: Arc::new(Mutex::new(providers.d2d_nonces)),
             polls: Arc::new(Mutex::new(providers.polls)),
             conversations: Arc::new(Mutex::new(providers.conversations)),
         }

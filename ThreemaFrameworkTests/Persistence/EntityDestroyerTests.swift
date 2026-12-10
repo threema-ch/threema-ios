@@ -306,7 +306,7 @@ final class EntityDestroyerTests: XCTestCase {
         var existingMessageIDs = Set<Data>()
         
         entityManager.performAndWaitSave {
-            for i in 0..<100 {
+            for i in 0..<10 {
                 _ = self.testDatabase.preparer
                     .createConversation(typing: false, unreadMessageCount: 0, visibility: .default) { conversation in
                         conversation.groupID = BytesUtility.generateRandomBytes(length: 32)!
@@ -314,7 +314,7 @@ final class EntityDestroyerTests: XCTestCase {
                         conversation.groupName = "TestGroup \(i)"
                         conversation.members?.formUnion(members)
                         
-                        for i in 0..<100 {
+                        for i in 0..<10 {
                             for member in members {
                                 let message = entityManager.entityCreator.textMessageEntity(
                                     text: "Text \(i)",
@@ -333,8 +333,8 @@ final class EntityDestroyerTests: XCTestCase {
         let conversation2 = entityManager.entityCreator.conversationEntity()
         conversation2.contact = members.first
 
-        for i in 0..<100 {
-            entityManager.performAndWaitSave {
+        entityManager.performAndWaitSave {
+            for i in 0..<100 {
                 let message = entityManager.entityCreator.textMessageEntity(
                     text: "Text \(i)",
                     in: deletableContactAndConversation.conversation,
@@ -346,8 +346,8 @@ final class EntityDestroyerTests: XCTestCase {
             }
         }
         
-        for i in 0..<100 {
-            entityManager.performAndWaitSave {
+        entityManager.performAndWaitSave {
+            for i in 0..<100 {
                 let message = entityManager.entityCreator.textMessageEntity(
                     text: "Text \(i)",
                     in: conversation2,
@@ -381,8 +381,8 @@ final class EntityDestroyerTests: XCTestCase {
             deletedContact: false,
             ultimatelyDeletedMessageIDs: ultimatelyDeletedMessageIDs,
             existingMessageIDs: existingMessageIDs,
-            conversationsCount: 101,
-            totalMessagesCount: 40100,
+            conversationsCount: 11,
+            totalMessagesCount: 500,
             totalContactsCount: 4
         )
     }

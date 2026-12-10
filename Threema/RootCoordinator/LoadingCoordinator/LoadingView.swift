@@ -33,6 +33,9 @@ struct LoadingView: View {
             
         case let .loading(message):
             loadingContent(message: message)
+
+        case let .migrating(completedSteps, totalSteps):
+            migrationContent(completedSteps: completedSteps, totalSteps: totalSteps)
             
         case let .error(error):
             errorContent(error: error)
@@ -62,6 +65,58 @@ struct LoadingView: View {
         .frame(minHeight: 80)
     }
     
+    // MARK: - Migration Content
+
+    @ViewBuilder
+    private func migrationContent(completedSteps: Int, totalSteps: Int) -> some View {
+        VStack(spacing: 32) {
+            textSection(
+                title: String.localizedStringWithFormat(
+                    #localize("app_migration_progress_title"),
+                    TargetManager.appName
+                ),
+                message: String.localizedStringWithFormat(
+                    #localize("app_migration_progress_message"),
+                    TargetManager.appName
+                )
+            )
+
+            ProgressView(value: Double(completedSteps), total: Double(max(totalSteps, 1))) {
+                EmptyView()
+            } currentValueLabel: {
+                Text(
+                    String.localizedStringWithFormat(
+                        #localize("app_migration_progress_step"),
+                        min(completedSteps + 1, totalSteps),
+                        totalSteps
+                    )
+                )
+            }
+            .progressViewStyle(.linear)
+        }
+        // An overlay doesn't take part in the layout, so the icon doesn't move the centered text
+        .overlay(alignment: .top) {
+            appIcon
+                .alignmentGuide(.top) { dimensions in
+                    dimensions[.bottom] + 32
+                }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private var appIcon: some View {
+        let currentIcon = AppIcon.allCases.first {
+            $0.iconName == UIApplication.shared.alternateIconName
+        } ?? .default
+
+        return Image(uiImage: currentIcon.preview)
+            .resizable()
+            .scaledToFit()
+            .frame(width: 80, height: 80)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .accessibilityHidden(true)
+    }
+
     // MARK: - Error Content
     
     @ViewBuilder
@@ -161,6 +216,14 @@ struct LoadingView: View {
     LoadingView(viewModel: {
         let viewModel = LoadingViewModel()
         viewModel.setLoading(message: "Initializing database…")
+        return viewModel
+    }())
+}
+
+#Preview("Migrating") {
+    LoadingView(viewModel: {
+        let viewModel = LoadingViewModel()
+        viewModel.setMigrating(completedSteps: 2, totalSteps: 5)
         return viewModel
     }())
 }

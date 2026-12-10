@@ -84,6 +84,7 @@ final class BlobManagerTests: XCTestCase {
             groupManager: GroupManagerMock(),
             sessionManager: URLSessionManager(with: TestSessionProvider()),
             serverConnector: ServerConnectorMock(connectionState: .loggedIn),
+            serverAPIConnector: ServerAPIConnectorMock(),
             serverInfoProvider: ServerInfoProviderMock(baseURLString: baseURLString),
             userSettings: UserSettingsMock()
         )
@@ -592,6 +593,7 @@ final class BlobManagerTests: XCTestCase {
         }
     }
     
+    @MainActor
     func testOutGoingDataNoteGroup() async throws {
         
         let myIdentityStoreMock = MyIdentityStoreMock()
@@ -1472,8 +1474,11 @@ final class BlobManagerTests: XCTestCase {
     private func blobURL(with baseURLString: String, and blobID: Data, direction: Direction) async throws -> URL {
         let blobURL = BlobURL(
             serverConnector: ServerConnectorMock(),
+            serverInfoProvider: ServerInfoProviderMock(baseURLString: baseURLString),
+            blobTokenManager: BlobTokenManagerMock(),
+            legacyAuthTokenManager: AuthTokenManagerMock(),
             userSettings: UserSettingsMock(),
-            serverInfoProvider: ServerInfoProviderMock(baseURLString: baseURLString)
+            appFlavorService: .mock,
         )
         return try await withCheckedThrowingContinuation { continuation in
             // If we have an ID, we are downloading
@@ -1503,8 +1508,11 @@ final class BlobManagerTests: XCTestCase {
     private func doneURL(with baseURLString: String, and blobID: Data) async throws -> URL {
         let blobURL = BlobURL(
             serverConnector: ServerConnectorMock(),
+            serverInfoProvider: ServerInfoProviderMock(baseURLString: baseURLString),
+            blobTokenManager: BlobTokenManagerMock(),
+            legacyAuthTokenManager: AuthTokenManagerMock(),
             userSettings: UserSettingsMock(),
-            serverInfoProvider: ServerInfoProviderMock(baseURLString: baseURLString)
+            appFlavorService: .mock,
         )
         guard let url = try await blobURL.done(blobID: blobID, origin: .local) else {
             throw BlobManagerTestsError.urlIsNil

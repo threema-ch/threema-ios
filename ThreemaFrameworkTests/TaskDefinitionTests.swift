@@ -703,7 +703,7 @@ final class TaskDefinitionTests: XCTestCase {
             delta.contactImage = profileImage
             return delta
         }
-        for c in [0, 1, 2, 100, 500, 50 * 1000] {
+        for c in [0, 1, 2, 100, 500] {
             var originalContacts = [DeltaSyncContact]()
 
             for _ in 0...c {

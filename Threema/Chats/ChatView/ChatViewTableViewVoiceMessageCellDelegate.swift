@@ -54,6 +54,10 @@ final class ChatViewTableViewVoiceMessageCellDelegate: NSObject, ChatViewTableVi
     private var progressCallback: ((TimeInterval, CGFloat) -> Void)?
     private var pauseCallback: (() -> Void)?
     private var playTimer: DispatchSourceTimer?
+
+    /// Set by `startPlaying` until the player actually plays, which happens only after the audio session claim. The
+    /// message counts as playing in the meantime, and a pause or stop cancels the start.
+    private var pendingPlaybackStart: UUID?
     
     private var progressDictionary = [NSManagedObjectID: CGFloat]()
 
@@ -61,6 +65,7 @@ final class ChatViewTableViewVoiceMessageCellDelegate: NSObject, ChatViewTableVi
 
     /// Held for as long as a message is playing, and released on pause or stop.
     private var audioSessionClaim: AudioSessionClaim?
+    private var audioSessionEventTask: Task<Void, Never>?
 
     private var proximityObserver: (any NSObjectProtocol)?
 
@@ -123,7 +128,10 @@ final class ChatViewTableViewVoiceMessageCellDelegate: NSObject, ChatViewTableVi
             // The route is named at acquire time, so a message started with the phone already at the ear
             // configures the session once rather than applying `.playback` and then promoting it.
             let output = await ProximityAudioRouting.currentOutput(audioSessionManager)
-            audioSessionClaim = try await audioSessionManager.acquire(.playback, output: output)
+            let claim = try await audioSessionManager.acquire(.playback, output: output)
+            let events = await audioSessionManager.events(for: claim)
+            audioSessionClaim = claim
+            observe(events)
         }
         catch {
             NotificationPresenterWrapper.shared.present(type: .playbackFailed)
@@ -132,6 +140,9 @@ final class ChatViewTableViewVoiceMessageCellDelegate: NSObject, ChatViewTableVi
     }
     
     private func releaseAudioSessionClaim() {
+        audioSessionEventTask?.cancel()
+        audioSessionEventTask = nil
+
         guard let claim = audioSessionClaim else {
             return
         }
@@ -140,6 +151,25 @@ final class ChatViewTableViewVoiceMessageCellDelegate: NSObject, ChatViewTableVi
         let manager = audioSessionManager
         Task {
             await manager.release(claim)
+        }
+    }
+
+    /// The system stops the player on an interruption (e.g. Siri, a call) without telling its delegate, so pause to
+    /// keep the cell's play button in sync. Takes the stream rather than the claim: subscribing inside the task would
+    /// miss an interruption that arrives before the task first runs.
+    private func observe(_ events: AsyncStream<AudioSessionEvent>) {
+        audioSessionEventTask?.cancel()
+
+        audioSessionEventTask = Task { @MainActor [weak self] in
+            for await event in events {
+                switch event {
+                case .interrupted, .subordinated:
+                    self?.pausePlaying()
+
+                case .interruptionEnded, .outputRouteChanged:
+                    continue
+                }
+            }
         }
     }
 
@@ -268,8 +298,18 @@ final class ChatViewTableViewVoiceMessageCellDelegate: NSObject, ChatViewTableVi
 
         // Playback starts after the claim, not alongside it: the claim decides the category the player
         // runs in, and acquiring suspends.
+        let playbackStart = UUID()
+        pendingPlaybackStart = playbackStart
         Task { @MainActor in
             await acquireAudioSessionClaim()
+            guard pendingPlaybackStart == playbackStart else {
+                // Paused, stopped or started again while waiting for the claim
+                if pendingPlaybackStart == nil, audioPlayer?.isPlaying != true {
+                    releaseAudioSessionClaim()
+                }
+                return
+            }
+            pendingPlaybackStart = nil
             beginPlayback(of: message, rate: rate)
         }
     }
@@ -324,6 +364,7 @@ final class ChatViewTableViewVoiceMessageCellDelegate: NSObject, ChatViewTableVi
     }
     
     func pausePlaying() {
+        pendingPlaybackStart = nil
         playTimer?.cancel()
         
         if let audioPlayer, let currentlyPlaying {
@@ -384,7 +425,7 @@ final class ChatViewTableViewVoiceMessageCellDelegate: NSObject, ChatViewTableVi
             return false
         }
         
-        guard let audioPlayer, audioPlayer.isPlaying else {
+        guard pendingPlaybackStart != nil || audioPlayer?.isPlaying == true else {
             return false
         }
         
@@ -413,6 +454,7 @@ final class ChatViewTableViewVoiceMessageCellDelegate: NSObject, ChatViewTableVi
             }
         }
         
+        pendingPlaybackStart = nil
         finishedCallback?(cancel)
         playTimer?.cancel()
         

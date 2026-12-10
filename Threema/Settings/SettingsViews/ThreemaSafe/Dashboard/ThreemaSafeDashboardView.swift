@@ -77,38 +77,11 @@ struct ThreemaSafeDashboardView: View {
 
             var body: some View {
                 Section {
-                    HStack {
-                        Text(model.serverNameLabel)
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        Text(model.serverNameValue)
-                            .foregroundStyle(.secondary)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel(model.serverNameLabel)
-                    .accessibilityValue(model.serverNameValue)
+                    LabeledContent(model.serverNameLabel, value: model.serverNameValue)
 
-                    HStack {
-                        Text(model.maxBackupBytesLabel)
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        Text(model.maxBackupBytesValue)
-                            .foregroundStyle(.secondary)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel(model.maxBackupBytesLabel)
-                    .accessibilityValue(model.maxBackupBytesValue)
+                    LabeledContent(model.maxBackupBytesLabel, value: model.maxBackupBytesValue)
 
-                    HStack {
-                        Text(model.storageDurationLabel)
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        Text(model.storageDurationValue)
-                            .foregroundStyle(.secondary)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel(model.storageDurationLabel)
-                    .accessibilityValue(model.storageDurationValue)
+                    LabeledContent(model.storageDurationLabel, value: model.storageDurationValue)
 
                 } header: {
                     Text(model.serverSectionHeader)
@@ -163,27 +136,9 @@ struct ThreemaSafeDashboardView: View {
                         model.backupStatusRowTapped()
                     }
 
-                    HStack {
-                        Text(model.backupDateLabel)
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        Text(model.backupDateValue)
-                            .foregroundStyle(.secondary)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel(model.backupDateLabel)
-                    .accessibilityValue(model.backupDateValue)
+                    LabeledContent(model.backupDateLabel, value: model.backupDateValue)
 
-                    HStack {
-                        Text(model.backupSizeLabel)
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        Text(model.backupSizeValue)
-                            .foregroundStyle(.secondary)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel(model.backupSizeLabel)
-                    .accessibilityValue(model.backupSizeValue)
+                    LabeledContent(model.backupSizeLabel, value: model.backupSizeValue)
 
                 } header: {
                     Text(model.backupSectionHeader)

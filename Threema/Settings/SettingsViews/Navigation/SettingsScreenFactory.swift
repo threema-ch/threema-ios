@@ -202,6 +202,9 @@ final class SettingsScreenFactory {
             if backupCreateManager.lastBackup != nil {
                 coordinator.show(.backups(.details))
             }
+            else if backupCreateManager.currentRecoveryKey.isDefault {
+                coordinator.show(.backups(.settings))
+            }
             else {
                 coordinator.show(.backups(.recoveryKey))
             }

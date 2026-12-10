@@ -388,6 +388,7 @@ impl BackupAccountant {
                         ?conversation_id,
                         "Skipping message in unknown 1:1 conversation"
                     );
+
                     return None;
                 }
             },
@@ -398,6 +399,7 @@ impl BackupAccountant {
                         ?conversation_id,
                         "Skipping message in unknown distribution list"
                     );
+
                     return None;
                 }
             },
@@ -408,6 +410,7 @@ impl BackupAccountant {
                         ?conversation_id,
                         "Skipping message in unknown group conversation"
                     );
+
                     return None;
                 }
             },
@@ -520,5 +523,710 @@ impl BackupAccountant {
             "Sanitized message passed all checks"
         );
         Some(message)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::{HashMap, HashSet};
+
+    use assert_matches::assert_matches;
+    use rstest::rstest;
+
+    use crate::{
+        common::{ConversationId, DistributionListId, GroupIdentity, MessageId, ThreemaId, keys::PublicKey},
+        data_backup::{
+            accountant::BackupAccountant,
+            tests::{
+                CONTACT_A, CONTACT_B, TestContactBuilder, TestDistributionListBuilder, TestGroupBuilder,
+                TestMessageBuilder, TestPollBuilder, TestSettingsBuilder, UNKNOWN_ID, USER_ID,
+            },
+        },
+        model::{
+            contact::Contact,
+            message::{
+                DeletedMessageState, EmojiReaction, MessageReaction, MessageStateBody, MessageStateBodyType,
+                MessageText, PollClose, PollOpen, TextMessageState,
+            },
+            poll::{Poll, PollId, PollVote, PollVotes},
+            settings::Settings,
+        },
+        protobuf,
+    };
+
+    #[rstest]
+    #[case::removes_user_from_blocked(
+        TestSettingsBuilder::default()
+            .blocked_identities(vec![CONTACT_A, USER_ID, CONTACT_B])
+            .build(),
+        vec![CONTACT_A, CONTACT_B],
+        vec![],
+    )]
+    #[case::removes_user_from_sync_exclusion(
+        TestSettingsBuilder::default()
+            .exclude_from_sync_identities(vec![CONTACT_A, USER_ID, CONTACT_B])
+            .build(),
+        vec![],
+        vec![CONTACT_A, CONTACT_B],
+    )]
+    #[case::noop_on_empty_blocked_and_sync(
+        TestSettingsBuilder::default().build(),
+        vec![],
+        vec![],
+    )]
+    fn sanitize_settings(
+        #[case] settings: Settings,
+        #[case] expected_blocked: Vec<ThreemaId>,
+        #[case] expected_sync_exclusion: Vec<ThreemaId>,
+    ) {
+        let settings = BackupAccountant::new(USER_ID).sanitize_settings(settings);
+        assert_eq!(settings.blocked_identities, expected_blocked);
+        assert_eq!(settings.exclude_from_sync_identities, expected_sync_exclusion);
+    }
+
+    #[test]
+    fn check_and_add_contact_accepts_new_contact() {
+        assert!(
+            BackupAccountant::new(USER_ID)
+                .check_and_add_contact(&TestContactBuilder::default().identity(CONTACT_A).build())
+        );
+    }
+
+    #[test]
+    fn check_and_add_contact_rejects_own_identity() {
+        assert!(
+            !BackupAccountant::new(USER_ID)
+                .check_and_add_contact(&TestContactBuilder::default().identity(USER_ID).build())
+        );
+    }
+
+    #[rstest]
+    #[case::duplicate_public_key(
+        TestContactBuilder::default()
+            .identity(CONTACT_B)
+            .public_key(PublicKey::from([1; PublicKey::LENGTH]))
+            .build(),
+        TestContactBuilder::default()
+            .identity(CONTACT_A)
+            .public_key(PublicKey::from([1; PublicKey::LENGTH]))
+            .build()
+    )]
+    #[case::duplicate_identity(
+        TestContactBuilder::default()
+            .identity(CONTACT_A)
+            .public_key(PublicKey::from([111; PublicKey::LENGTH]))
+            .build(),
+        TestContactBuilder::default()
+            .identity(CONTACT_A)
+            .public_key(PublicKey::from([222; PublicKey::LENGTH]))
+            .build()
+    )]
+    fn check_and_add_contact_rejects_duplicates(#[case] contact: Contact, #[case] duplicate: Contact) {
+        let mut accountant = BackupAccountant::new(USER_ID);
+        assert!(accountant.check_and_add_contact(&contact));
+        assert!(!accountant.check_and_add_contact(&duplicate));
+    }
+
+    #[rstest]
+    #[case::keeps_only_valid(
+        vec![CONTACT_A],
+        HashSet::from([CONTACT_A]),
+    )]
+    #[case::removes_user(
+        vec![USER_ID, CONTACT_A],
+        HashSet::from([CONTACT_A]),
+    )]
+    #[case::removes_unknown_members(
+        vec![CONTACT_A, UNKNOWN_ID],
+        HashSet::from([CONTACT_A]),
+    )]
+    fn sanitize_and_add_distribution_list_accepts(
+        #[case] members: Vec<ThreemaId>,
+        #[case] expected_remaining: HashSet<ThreemaId>,
+    ) {
+        let mut accountant = BackupAccountant::new(USER_ID);
+        assert!(
+            accountant.check_and_add_contact(&TestContactBuilder::default().identity(CONTACT_A).build(),)
+        );
+
+        assert_eq!(
+            accountant
+                .sanitize_and_add_distribution_list(
+                    TestDistributionListBuilder::default()
+                        .members(members.into_iter().collect())
+                        .build()
+                )
+                .unwrap()
+                .members,
+            expected_remaining
+        );
+    }
+
+    #[rstest]
+    #[case::list_with_empty_members(vec![])]
+    #[case::list_with_user_only_members(vec![USER_ID])]
+    #[case::list_with_only_unknown_members(vec![UNKNOWN_ID])]
+    fn sanitize_and_add_distribution_list_rejects(#[case] members: Vec<ThreemaId>) {
+        let mut accountant = BackupAccountant::new(USER_ID);
+        assert!(
+            accountant.check_and_add_contact(&TestContactBuilder::default().identity(CONTACT_A).build(),)
+        );
+
+        assert_eq!(
+            accountant.sanitize_and_add_distribution_list(
+                TestDistributionListBuilder::default()
+                    .members(members.into_iter().collect())
+                    .build()
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn sanitize_and_add_distribution_list_rejects_duplicate() {
+        let mut accountant = BackupAccountant::new(USER_ID);
+        assert!(
+            accountant.check_and_add_contact(&TestContactBuilder::default().identity(CONTACT_A).build(),)
+        );
+
+        let distribution_list = TestDistributionListBuilder::default()
+            .members([CONTACT_A].into_iter().collect())
+            .build();
+
+        assert_matches!(
+            accountant.sanitize_and_add_distribution_list(distribution_list.clone()),
+            Some(_)
+        );
+        assert_eq!(
+            accountant.sanitize_and_add_distribution_list(distribution_list),
+            None
+        );
+    }
+
+    #[rstest]
+    #[case::accepts_valid(
+        USER_ID,
+        vec![CONTACT_A],
+        vec![CONTACT_A],
+        HashSet::from([CONTACT_A]),
+    )]
+    #[case::removes_user_from_members(
+        USER_ID,
+        vec![CONTACT_A],
+        vec![USER_ID, CONTACT_A],
+        HashSet::from([CONTACT_A]),
+    )]
+    #[case::removes_creator_from_members(
+        CONTACT_A,
+        vec![CONTACT_A, CONTACT_B],
+        vec![CONTACT_A, CONTACT_B],
+        HashSet::from([CONTACT_B]),
+    )]
+    #[case::removes_unknown_members(
+        USER_ID,
+        vec![CONTACT_A],
+        vec![CONTACT_A, UNKNOWN_ID],
+        HashSet::from([CONTACT_A]),
+    )]
+    #[case::accepts_empty_members(
+        USER_ID,
+        vec![],
+        vec![],
+        HashSet::new(),
+    )]
+    fn sanitize_and_add_group_accepts(
+        #[case] creator: ThreemaId,
+        #[case] contacts: Vec<ThreemaId>,
+        #[case] members: Vec<ThreemaId>,
+        #[case] expected_remaining: HashSet<ThreemaId>,
+    ) {
+        let mut accountant = BackupAccountant::new(USER_ID);
+        // Add the contacts.
+        for (idx, identity) in contacts.into_iter().enumerate() {
+            assert!(
+                accountant.check_and_add_contact(
+                    &TestContactBuilder::default()
+                        .identity(identity)
+                        .public_key(PublicKey::from(
+                            [u8::try_from(idx + 1).unwrap(); PublicKey::LENGTH]
+                        ))
+                        .build(),
+                )
+            );
+        }
+
+        assert_eq!(
+            accountant
+                .sanitize_and_add_group(
+                    TestGroupBuilder::default()
+                        .identity(GroupIdentity {
+                            group_id: 1,
+                            creator_identity: creator,
+                        })
+                        .members(members.into_iter().collect())
+                        .build()
+                )
+                .unwrap()
+                .group
+                .members,
+            expected_remaining
+        );
+    }
+
+    #[test]
+    fn sanitize_and_add_group_rejects_unknown_creator() {
+        assert_eq!(
+            BackupAccountant::new(USER_ID).sanitize_and_add_group(
+                TestGroupBuilder::default()
+                    .identity(GroupIdentity {
+                        group_id: 1,
+                        creator_identity: UNKNOWN_ID,
+                    })
+                    .members(HashSet::new())
+                    .build()
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn sanitize_and_add_group_rejects_duplicate() {
+        let mut accountant = BackupAccountant::new(USER_ID);
+        let group = TestGroupBuilder::default()
+            .identity(GroupIdentity {
+                group_id: 1,
+                creator_identity: USER_ID,
+            })
+            .members(HashSet::new())
+            .build();
+
+        assert_matches!(accountant.sanitize_and_add_group(group.clone()), Some(_));
+        assert_eq!(accountant.sanitize_and_add_group(group), None);
+    }
+
+    #[rstest]
+    #[case::contact(ConversationId::Contact(CONTACT_A), CONTACT_A)]
+    #[case::group(ConversationId::Group(GroupIdentity { group_id: 1, creator_identity: USER_ID }), USER_ID)]
+    fn check_and_add_poll_accepts_valid_conversation(
+        #[case] conversation: ConversationId,
+        #[case] creator: ThreemaId,
+    ) {
+        let mut accountant = BackupAccountant::new(USER_ID);
+        assert!(
+            accountant.check_and_add_contact(&TestContactBuilder::default().identity(CONTACT_A).build(),)
+        );
+
+        match &conversation {
+            ConversationId::Contact(_) => {},
+            ConversationId::Group(group_identity) => {
+                assert_matches!(
+                    accountant.sanitize_and_add_group(
+                        TestGroupBuilder::default()
+                            .identity(*group_identity)
+                            .members([CONTACT_A].into_iter().collect())
+                            .build(),
+                    ),
+                    Some(_)
+                );
+            },
+            ConversationId::DistributionList(_) => unreachable!(),
+        }
+
+        assert!(
+            accountant.check_and_add_poll(
+                &TestPollBuilder::default()
+                    .conversation(conversation)
+                    .creator_identity(creator)
+                    .build()
+            )
+        );
+    }
+
+    #[rstest]
+    #[case::voter_user(USER_ID, vec![CONTACT_A])]
+    #[case::voter_known_contact(CONTACT_A, vec![CONTACT_A])]
+    fn check_and_add_poll_accepts_known_participants(
+        #[case] voter: ThreemaId,
+        #[case] contacts: Vec<ThreemaId>,
+    ) {
+        let mut accountant = BackupAccountant::new(USER_ID);
+        for contact in contacts {
+            assert!(
+                accountant.check_and_add_contact(&TestContactBuilder::default().identity(contact).build(),)
+            );
+        }
+
+        assert!(
+            accountant.check_and_add_poll(
+                &TestPollBuilder::default()
+                    .conversation(ConversationId::Contact(CONTACT_A))
+                    .creator_identity(CONTACT_A)
+                    .votes(PollVotes::Votes(HashMap::from([(
+                        voter,
+                        PollVote {
+                            choices: HashSet::new(),
+                            created_at: 2_000_000,
+                            modified_at: None,
+                        },
+                    )])))
+                    .build()
+            )
+        );
+    }
+
+    #[rstest]
+    #[case::distribution_list(ConversationId::DistributionList(DistributionListId(1)))]
+    #[case::unknown_group(ConversationId::Group(GroupIdentity { group_id: 1, creator_identity: USER_ID }))]
+    #[case::unknown_contact(ConversationId::Contact(CONTACT_A))]
+    fn check_and_add_poll_rejects_unknown_conversation(#[case] conversation: ConversationId) {
+        assert!(
+            !BackupAccountant::new(USER_ID).check_and_add_poll(
+                &TestPollBuilder::default()
+                    .conversation(conversation)
+                    .creator_identity(USER_ID)
+                    .build()
+            )
+        );
+    }
+
+    #[rstest]
+    #[case::unknown_creator(UNKNOWN_ID, CONTACT_A)]
+    #[case::unknown_participants(CONTACT_A, UNKNOWN_ID)]
+    fn check_and_add_poll_rejects(#[case] creator: ThreemaId, #[case] participant: ThreemaId) {
+        let mut accountant = BackupAccountant::new(USER_ID);
+        assert!(
+            accountant.check_and_add_contact(&TestContactBuilder::default().identity(CONTACT_A).build(),)
+        );
+
+        assert!(
+            !accountant.check_and_add_poll(
+                &TestPollBuilder::default()
+                    .conversation(ConversationId::Contact(CONTACT_A))
+                    .creator_identity(creator)
+                    .votes(PollVotes::Votes(HashMap::from([(
+                        participant,
+                        PollVote {
+                            choices: HashSet::new(),
+                            created_at: 2_000_000,
+                            modified_at: None,
+                        },
+                    )])))
+                    .build()
+            )
+        );
+    }
+
+    #[test]
+    fn check_and_add_poll_rejects_duplicate() {
+        let mut accountant = BackupAccountant::new(USER_ID);
+        assert!(
+            accountant.check_and_add_contact(&TestContactBuilder::default().identity(CONTACT_A).build(),)
+        );
+
+        let poll = TestPollBuilder::default()
+            .conversation(ConversationId::Contact(CONTACT_A))
+            .creator_identity(CONTACT_A)
+            .build();
+
+        assert!(accountant.check_and_add_poll(&poll));
+        assert!(!accountant.check_and_add_poll(&poll));
+    }
+
+    #[rstest]
+    #[case::contact(ConversationId::Contact(CONTACT_A))]
+    #[case::group(ConversationId::Group(GroupIdentity { group_id: 1, creator_identity: USER_ID }))]
+    #[case::distribution_list(ConversationId::DistributionList(DistributionListId(1)))]
+    fn sanitize_and_add_message_accepts_valid_conversation(#[case] conversation_id: ConversationId) {
+        let mut accountant = BackupAccountant::new(USER_ID);
+        assert!(
+            accountant.check_and_add_contact(&TestContactBuilder::default().identity(CONTACT_A).build(),)
+        );
+
+        match &conversation_id {
+            ConversationId::Contact(_) => {},
+            ConversationId::Group(group_identity) => {
+                assert_matches!(
+                    accountant.sanitize_and_add_group(
+                        TestGroupBuilder::default()
+                            .identity(*group_identity)
+                            .members([CONTACT_A].into_iter().collect())
+                            .build(),
+                    ),
+                    Some(_)
+                );
+            },
+            ConversationId::DistributionList(distribution_list_id) => {
+                assert_matches!(
+                    accountant.sanitize_and_add_distribution_list(
+                        TestDistributionListBuilder::default()
+                            .identity(*distribution_list_id)
+                            .members([CONTACT_A].into_iter().collect())
+                            .build(),
+                    ),
+                    Some(_)
+                );
+            },
+        }
+
+        let message = TestMessageBuilder::default()
+            .conversation_id(conversation_id)
+            .creator_identity(USER_ID)
+            .build();
+
+        assert_matches!(
+            accountant.sanitize_and_add_message(message.clone()),
+            Some(result) => { assert_eq!(result, message)}
+        );
+    }
+
+    #[rstest]
+    #[case::unknown_contact(ConversationId::Contact(CONTACT_A))]
+    #[case::unknown_group(ConversationId::Group(GroupIdentity { group_id: 1, creator_identity: USER_ID }))]
+    #[case::unknown_distribution_list(ConversationId::DistributionList(DistributionListId(1)))]
+    fn sanitize_and_add_message_rejects_unknown_conversation(#[case] conversation_id: ConversationId) {
+        assert_eq!(
+            BackupAccountant::new(USER_ID).sanitize_and_add_message(
+                TestMessageBuilder::default()
+                    .conversation_id(conversation_id)
+                    .creator_identity(USER_ID)
+                    .build()
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn sanitize_and_add_message_rejects_non_direct_contact() {
+        let mut accountant = BackupAccountant::new(USER_ID);
+        assert!(
+            // Add the contact as 'Group' or 'Deleted' contact.
+            accountant.check_and_add_contact(
+                &TestContactBuilder::default()
+                    .identity(CONTACT_A)
+                    .acquaintance_level(protobuf::d2d_sync::contact::AcquaintanceLevel::GroupOrDeleted)
+                    .build()
+            ),
+        );
+
+        assert_eq!(
+            accountant.sanitize_and_add_message(
+                TestMessageBuilder::default()
+                    .conversation_id(ConversationId::Contact(CONTACT_A))
+                    .creator_identity(USER_ID)
+                    .build()
+            ),
+            None
+        );
+    }
+
+    #[rstest]
+    #[case::removes_unknown_reactions(
+        vec![
+            MessageReaction {
+                creator_identity: CONTACT_A,
+                created_at: 2_000_001,
+                emoji: EmojiReaction {
+                    codepoint: "\u{1f44c}".to_owned(),
+                },
+            },
+            MessageReaction {
+                creator_identity: UNKNOWN_ID,
+                created_at: 2_000_003,
+                emoji: EmojiReaction {
+                    codepoint: "\u{1f44e}".to_owned(),
+                },
+            },
+            MessageReaction {
+                creator_identity: USER_ID,
+                created_at: 2_000_002,
+                emoji: EmojiReaction {
+                    codepoint: "\u{1f44d}".to_owned(),
+                },
+            },
+        ],
+        vec![
+            MessageReaction {
+                creator_identity: CONTACT_A,
+                created_at: 2_000_001,
+                emoji: EmojiReaction {
+                    codepoint: "\u{1f44c}".to_owned(),
+                },
+            },
+            MessageReaction {
+                creator_identity: USER_ID,
+                created_at: 2_000_002,
+                emoji: EmojiReaction {
+                    codepoint: "\u{1f44d}".to_owned(),
+                },
+            },
+        ],
+        MessageStateBody::Text(TextMessageState {
+            original: MessageText {
+                text: "Hello".to_owned(),
+            },
+            revisions: vec![],
+        }),
+    )]
+    #[case::clears_deleted_reactions(
+        vec![
+            MessageReaction {
+                creator_identity: USER_ID,
+                created_at: 2_000_002,
+                emoji: EmojiReaction {
+                    codepoint: "\u{1f44d}".to_owned(),
+                },
+            },
+        ],
+        vec![],
+        MessageStateBody::Deleted(DeletedMessageState {
+            previous_message_type: MessageStateBodyType::Text,
+            deleted_at: 2_000_001,
+        })
+    )]
+    #[case::noop_deleted_empty_reactions(
+        vec![],
+        vec![],
+        MessageStateBody::Deleted(DeletedMessageState {
+            previous_message_type: MessageStateBodyType::Text,
+            deleted_at: 2_000_001,
+        })
+    )]
+    fn sanitize_and_add_message_reactions(
+        #[case] reactions: Vec<MessageReaction>,
+        #[case] expected_reactions: Vec<MessageReaction>,
+        #[case] message_body: MessageStateBody,
+    ) {
+        let mut accountant = BackupAccountant::new(USER_ID);
+        assert!(
+            accountant.check_and_add_contact(&TestContactBuilder::default().identity(CONTACT_A).build(),)
+        );
+
+        let message = TestMessageBuilder::default()
+            .conversation_id(ConversationId::Contact(CONTACT_A))
+            .creator_identity(USER_ID)
+            .reactions(reactions.clone())
+            .body(message_body)
+            .build();
+
+        assert_eq!(
+            accountant.sanitize_and_add_message(message).unwrap().reactions,
+            expected_reactions
+        );
+    }
+
+    #[test]
+    fn sanitize_and_add_message_rejects_duplicate_id() {
+        let mut accountant = BackupAccountant::new(USER_ID);
+        assert!(
+            accountant.check_and_add_contact(&TestContactBuilder::default().identity(CONTACT_A).build(),)
+        );
+
+        let message = TestMessageBuilder::default()
+            .conversation_id(ConversationId::Contact(CONTACT_A))
+            .creator_identity(USER_ID)
+            .build();
+
+        assert_matches!(accountant.sanitize_and_add_message(message.clone()), Some(_));
+        assert_eq!(accountant.sanitize_and_add_message(message), None);
+    }
+
+    #[rstest]
+    #[case::poll_open_without_poll(
+        vec![],
+        MessageStateBody::PollOpen(PollOpen { id: PollId(1) }),
+        false,
+    )]
+    #[case::poll_open_with_poll(
+        vec![TestPollBuilder::default()
+            .id(PollId(1))
+            .conversation(ConversationId::Contact(CONTACT_A))
+            .creator_identity(CONTACT_A)
+            .build()],
+            MessageStateBody::PollOpen(PollOpen { id: PollId(1) }),
+            true,
+        )]
+    #[case::poll_close_without_poll(
+        vec![],
+        MessageStateBody::PollClose(PollClose { id: PollId(1) }),
+        true,
+    )]
+    #[case::poll_close_with_poll(
+        vec![TestPollBuilder::default()
+            .id(PollId(1))
+            .conversation(ConversationId::Contact(CONTACT_A))
+            .creator_identity(CONTACT_A)
+            .build()],
+            MessageStateBody::PollClose(PollClose { id: PollId(1) }),
+            true,
+        )]
+    fn sanitize_and_add_message_poll_message(
+        #[case] polls: Vec<Poll>,
+        #[case] poll_message: MessageStateBody,
+        #[case] expected: bool,
+    ) {
+        let mut accountant = BackupAccountant::new(USER_ID);
+        assert!(
+            accountant.check_and_add_contact(&TestContactBuilder::default().identity(CONTACT_A).build(),)
+        );
+
+        // Register the polls.
+        for poll in polls {
+            assert!(accountant.check_and_add_poll(&poll));
+        }
+
+        let message = TestMessageBuilder::default()
+            .conversation_id(ConversationId::Contact(CONTACT_A))
+            .creator_identity(CONTACT_A)
+            .body(poll_message)
+            .build();
+
+        if expected {
+            assert_eq!(
+                accountant.sanitize_and_add_message(message.clone()),
+                Some(message)
+            );
+        } else {
+            assert_eq!(accountant.sanitize_and_add_message(message), None);
+        }
+    }
+
+    #[rstest]
+    #[case::duplicated_poll_open(MessageStateBody::PollOpen(PollOpen { id: PollId(1) }))]
+    #[case::duplicated_poll_close(MessageStateBody::PollClose(PollClose { id: PollId(1) }))]
+    fn sanitize_and_add_message_rejects_poll_duplicates(#[case] poll_message: MessageStateBody) {
+        let mut accountant = BackupAccountant::new(USER_ID);
+        assert!(
+            accountant.check_and_add_contact(&TestContactBuilder::default().identity(CONTACT_A).build(),)
+        );
+
+        let poll = TestPollBuilder::default()
+            .conversation(ConversationId::Contact(CONTACT_A))
+            .creator_identity(CONTACT_A)
+            .build();
+        assert!(accountant.check_and_add_poll(&poll));
+
+        assert_matches!(
+            accountant.sanitize_and_add_message(
+                TestMessageBuilder::default()
+                    .conversation_id(ConversationId::Contact(CONTACT_A))
+                    .creator_identity(CONTACT_A)
+                    .message_id(MessageId(1))
+                    .body(poll_message.clone())
+                    .build()
+            ),
+            Some(_)
+        );
+
+        assert_eq!(
+            accountant.sanitize_and_add_message(
+                TestMessageBuilder::default()
+                    .conversation_id(ConversationId::Contact(CONTACT_A))
+                    .creator_identity(CONTACT_A)
+                    .message_id(MessageId(2))
+                    .body(poll_message)
+                    .build()
+            ),
+            None
+        );
     }
 }

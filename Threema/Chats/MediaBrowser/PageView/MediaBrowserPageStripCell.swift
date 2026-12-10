@@ -51,3 +51,19 @@ final class MediaBrowserPageStripCell: UICollectionViewCell, Reusable {
         thumbnailImage = nil
     }
 }
+
+// MARK: - Preview
+
+#if DEBUG
+
+    #Preview("States") {
+        let previewData = MediaBrowserPreviewData()
+        return MediaBrowserPreviewCellsViewController<MediaBrowserPageStripCell>(
+            samples: previewData.mediaSamples,
+            itemSize: CGSize(width: 38, height: 38)
+        ) { cell, sample in
+            cell.thumbnailImage = previewData.message(for: sample, as: ThumbnailDisplayMessage.self)?.thumbnailImage
+        }
+    }
+
+#endif

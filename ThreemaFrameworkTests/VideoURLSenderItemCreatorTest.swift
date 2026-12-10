@@ -25,12 +25,20 @@ final class VideoURLSenderItemCreatorTest: XCTestCase {
         senderItemCreator = nil
     }
     
-    func testVideoConversion() throws {
+    func testVideoConversion() async throws {
         let testBundle = Bundle(for: VideoURLSenderItemCreatorTest.self)
         let testVideoURL = testBundle.url(forResource: videoName, withExtension: "mp4")
         let asset = AVURLAsset(url: testVideoURL!)
 
-        let videoURL = senderItemCreator.convertVideo(asset: asset)
+        // Converting the whole 12 second fixture takes seconds, the first second is enough to verify the output type
+        let firstSecond = AVMutableComposition()
+        try await firstSecond.insertTimeRange(
+            CMTimeRange(start: .zero, duration: CMTime(seconds: 1, preferredTimescale: 600)),
+            of: asset,
+            at: .zero
+        )
+
+        let videoURL = senderItemCreator.convertVideo(asset: firstSecond)
         
         let expect = expectation(description: "Video Conversion")
         
@@ -43,7 +51,7 @@ final class VideoURLSenderItemCreatorTest: XCTestCase {
             expect.fulfill()
         }
         
-        waitForExpectations(timeout: 60, handler: nil)
+        await fulfillment(of: [expect], timeout: 60)
         guard let url else {
             return XCTFail("Expected a valid URL")
         }

@@ -86,10 +86,17 @@ final class AppMigrationTests: XCTestCase {
         let appMigration = AppMigration(
             businessInjector: businessInjectorMock
         )
-        
-        try appMigration.run()
+        let expectedStepCount = AppMigration.pendingStepCount(userSettings: userSettingsMock)
+        var finishedStepCount = 0
+
+        try appMigration.run {
+            finishedStepCount += 1
+        }
        
         DDLog.sharedInstance.flushLog()
+
+        XCTAssertEqual(finishedStepCount, expectedStepCount)
+        XCTAssertEqual(AppMigration.pendingStepCount(userSettings: userSettingsMock), 0)
 
         XCTAssertTrue(ddLoggerMock.exists(message: "[AppMigration] App migration to version 4.8 started"))
         XCTAssertTrue(ddLoggerMock.exists(message: "[AppMigration] App migration to version 4.8 successfully finished"))
@@ -396,6 +403,76 @@ final class AppMigrationTests: XCTestCase {
             Date(timeIntervalSince1970: 0)
         )
     }
+
+    // MARK: - Progress
+
+    func testPendingStepCountIsZeroAtLatestVersion() {
+        userSettingsMock.appMigratedToVersion = AppMigrationVersion.latestVersion.rawValue
+
+        XCTAssertEqual(AppMigration.pendingStepCount(userSettings: userSettingsMock), 0)
+    }
+
+    func testPendingStepCountIsOneBeforeLatestVersion() throws {
+        let versionBeforeLatest = try XCTUnwrap(AppMigrationVersion.allCases.dropLast().last)
+        userSettingsMock.appMigratedToVersion = versionBeforeLatest.rawValue
+
+        XCTAssertEqual(AppMigration.pendingStepCount(userSettings: userSettingsMock), 1)
+    }
+
+    func testPendingStepCountIncludesFilesMigrationOnlyWhenPending() {
+        userSettingsMock.appMigratedToVersion = AppMigrationVersion.v6_3.rawValue
+        let countWithoutFilesMigration = AppMigration.pendingStepCount(userSettings: userSettingsMock)
+
+        // 6.2.1 and 6.3 only have a files migration, which counts as one step
+        userSettingsMock.appMigratedToVersion = AppMigrationVersion.v6_2_1.rawValue
+        XCTAssertEqual(AppMigration.pendingStepCount(userSettings: userSettingsMock), countWithoutFilesMigration + 1)
+
+        userSettingsMock.appMigratedToVersion = AppMigrationVersion.v6_2.rawValue
+        XCTAssertEqual(AppMigration.pendingStepCount(userSettings: userSettingsMock), countWithoutFilesMigration + 1)
+    }
+
+    func testPendingStepCountCountsEveryStepFromScratch() {
+        userSettingsMock.appMigratedToVersion = AppMigrationVersion.none.rawValue
+
+        // Every version except 6.2.1 and 6.3 has a step, and these two together are the files migration step
+        let expectedStepCount = AppMigrationVersion.allCases.count - 1 - 2 + 1
+        XCTAssertEqual(AppMigration.pendingStepCount(userSettings: userSettingsMock), expectedStepCount)
+    }
+
+    func testPendingStepCountAfterDowngradeCountsEveryStepWithoutResettingVersion() {
+        userSettingsMock.appMigratedToVersion = AppMigrationVersion.none.rawValue
+        let countFromScratch = AppMigration.pendingStepCount(userSettings: userSettingsMock)
+
+        let downgradedVersion = AppMigrationVersion.latestVersion.rawValue + 1
+        userSettingsMock.appMigratedToVersion = downgradedVersion
+
+        XCTAssertEqual(AppMigration.pendingStepCount(userSettings: userSettingsMock), countFromScratch)
+        XCTAssertEqual(userSettingsMock.appMigratedToVersion, downgradedVersion)
+    }
+
+    func testRunReportsEachPendingStep() throws {
+        let versionBeforeLatest = try XCTUnwrap(AppMigrationVersion.allCases.dropLast().last)
+        userSettingsMock.appMigratedToVersion = versionBeforeLatest.rawValue
+
+        let businessInjectorMock = BusinessInjectorMock(
+            entityManager: testDatabase.entityManager,
+            groupManager: groupManagerMock,
+            myIdentityStore: myIdentityStoreMock,
+            userSettings: userSettingsMock,
+            keychainManager: KeychainManagerMock()
+        )
+        let appMigration = AppMigration(businessInjector: businessInjectorMock)
+        var finishedStepCount = 0
+
+        try appMigration.run {
+            finishedStepCount += 1
+        }
+
+        XCTAssertEqual(finishedStepCount, 1)
+        XCTAssertEqual(userSettingsMock.appMigratedToVersion, AppMigrationVersion.latestVersion.rawValue)
+    }
+
+    // MARK: - Setup
 
     private func setupDataForMigrationVersion4_8() {
         let calendar = Calendar.current

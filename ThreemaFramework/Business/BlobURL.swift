@@ -1,56 +1,168 @@
 import CocoaLumberjackSwift
 import Foundation
 
-public final class BlobURL: NSObject {
-    private let serverConnector: ServerConnectorProtocol
-    private let userSettings: UserSettingsProtocol
-    private let serverInfoProvider: ServerInfoProvider
-    private let queue: DispatchQueue
+protocol BlobURLProtocol: AnyObject {
+    func download(blobID: Data, origin: BlobOrigin, completionHandler: @escaping (URL?, Error?) -> Void)
+    func upload(
+        origin: BlobOrigin,
+        setPersistParam: Bool,
+        completionHandler: @escaping (URL?, String?, Error?) -> Void
+    )
+    func done(blobID: Data, origin: BlobOrigin, completionHandler: @escaping (URL?, Error?) -> Void)
+    func done(blobID: Data, origin: BlobOrigin) async throws -> URL?
+    func resetCaches()
+}
+
+private final class OnPremUploadTokenFallback {
+    private let timeout: TimeInterval
+    private var enabledUntil: Date?
     
-    public init(
-        serverConnector: ServerConnectorProtocol,
-        userSettings: UserSettingsProtocol,
-        serverInfoProvider: ServerInfoProvider,
-        queue: DispatchQueue? = nil
-    ) {
-        self.serverConnector = serverConnector
-        self.userSettings = userSettings
-        self.serverInfoProvider = serverInfoProvider
-        self.queue = queue ?? DispatchQueue.main
+    init(timeout: TimeInterval) {
+        self.timeout = timeout
     }
     
-    @objc public convenience init(
-        serverConnector: ServerConnectorProtocol,
-        userSettings: UserSettingsProtocol,
+    var enabled: Bool {
+        set {
+            if newValue {
+                enabledUntil = .now.advanced(by: timeout)
+            }
+            else {
+                enabledUntil = nil
+            }
+        }
+        get {
+            guard let currentEnabledUntil = enabledUntil else {
+                return false
+            }
+            
+            guard currentEnabledUntil > .now else {
+                enabledUntil = nil
+                return false
+            }
+            
+            return true
+        }
+    }
+}
+
+final class BlobURL: NSObject, BlobURLProtocol {
+    
+    enum BlobURLError: Error {
+        case fallbackNotSupported
+        case emptyToken
+        case timeout
+    }
+    
+    private let serverConnector: any ServerConnectorProtocol
+    private let serverInfoProvider: any ServerInfoProvider
+    private let blobTokenManager: any BlobTokenManaging
+    private let legacyAuthTokenManager: any AuthTokenManagerProtocol
+    private let userSettings: any UserSettingsProtocol
+    private let appFlavorService: any AppFlavorServiceProtocol
+    private let queue: DispatchQueue
+    
+    // Barrier used to ensure that upload token fetching is only accessed by one thread at the time
+    private let uploadTokenBarrier = DispatchSemaphore(value: 1)
+    private var uploadTokenBarrierTimeout: DispatchTime {
+        .now().advanced(by: uploadTokenWaitingTimeout)
+    }
+
+    private let uploadTokenWaitingTimeout: DispatchTimeInterval
+    
+    // Queue to dispatch token fetching on and prevent a semaphore deadlock
+    private let backgroundQueue = DispatchQueue(label: "ch.threema.BlobURL.backgroundQueue", qos: .background)
+    
+    // On (Custom) OnPrem we might fall back to a legacy token. If this is detected we cache this information for a
+    // certain amount of time
+    private let onPremUploadTokenFallback: OnPremUploadTokenFallback
+    
+    // MARK: - Lifecycle
+    
+    /// Create new BlobURL
+    ///
+    /// - Parameters:
+    ///   - serverConnector: Server connector to use
+    ///   - serverInfoProvider: Server info provider to use
+    ///   - blobTokenManager: Blob token manager to use
+    ///   - legacyAuthTokenManager: Auth token manager to use (this is only used for OnPrem fallback to fetch upload
+    ///                             token)
+    ///   - userSettings: User settings to use
+    ///   - appFlavorService: App flavor service to use
+    ///   - queue: Queue to run completion handlers on
+    ///   - uploadTokenWaitingTimeout: Waiting time to start fetching upload token. Only modify for testing
+    ///   - onPremFallbackTimeout: Time OnPrem fallback is cached. Only modify for testing
+    init(
+        serverConnector: any ServerConnectorProtocol,
+        serverInfoProvider: any ServerInfoProvider,
+        blobTokenManager: any BlobTokenManaging,
+        legacyAuthTokenManager: any AuthTokenManagerProtocol,
+        userSettings: any UserSettingsProtocol,
+        appFlavorService: any AppFlavorServiceProtocol,
+        queue: DispatchQueue = .main,
+        uploadTokenWaitingTimeout: DispatchTimeInterval = .seconds(60),
+        onPremFallbackTimeout: TimeInterval = 60 * 10, // 10 min
+    ) {
+        self.serverConnector = serverConnector
+        self.serverInfoProvider = serverInfoProvider
+        self.blobTokenManager = blobTokenManager
+        self.legacyAuthTokenManager = legacyAuthTokenManager
+        self.userSettings = userSettings
+        self.appFlavorService = appFlavorService
+        self.queue = queue
+        
+        self.uploadTokenWaitingTimeout = uploadTokenWaitingTimeout
+        self.onPremUploadTokenFallback = OnPremUploadTokenFallback(timeout: onPremFallbackTimeout)
+    }
+    
+    @objc convenience init(
+        serverConnector: any ServerConnectorProtocol,
+        userSettings: any UserSettingsProtocol,
         queue: DispatchQueue?
     ) {
         self.init(
             serverConnector: serverConnector,
-            userSettings: userSettings,
             serverInfoProvider: ServerInfoProviderFactory.makeServerInfoProvider(),
-            queue: queue
+            blobTokenManager: BlobTokenManager(
+                serverAPIConnector: ServerAPIConnector(),
+                myIdentityStore: MyIdentityStore.shared()
+            ),
+            legacyAuthTokenManager: AuthTokenManager.shared(),
+            userSettings: userSettings,
+            appFlavorService: AppFlavorService(),
+            queue: queue ?? .main
         )
     }
     
-    @objc public convenience init(
-        serverConnector: ServerConnectorProtocol,
-        userSettings: UserSettingsProtocol
+    @objc convenience init(
+        serverConnector: any ServerConnectorProtocol,
+        userSettings: any UserSettingsProtocol
     ) {
         self.init(
             serverConnector: serverConnector,
-            userSettings: userSettings,
             serverInfoProvider: ServerInfoProviderFactory.makeServerInfoProvider(),
-            queue: DispatchQueue.main
+            blobTokenManager: BlobTokenManager(
+                serverAPIConnector: ServerAPIConnector(),
+                myIdentityStore: MyIdentityStore.shared()
+            ),
+            legacyAuthTokenManager: AuthTokenManager.shared(),
+            userSettings: userSettings,
+            appFlavorService: AppFlavorService()
         )
     }
     
-    public func download(blobID: Data, origin: BlobOrigin, completionHandler: @escaping (URL?, Error?) -> Void) {
-        genericBlobURL(blobID: blobID, origin: origin, extractURL: { blobServerInfo -> String in
-            blobServerInfo.downloadURL
-        }, completionHandler: completionHandler)
+    // MARK: - Actions
+    
+    func download(blobID: Data, origin: BlobOrigin, completionHandler: @escaping (URL?, Error?) -> Void) {
+        genericBlobURL(blobID: blobID, origin: origin) {
+            $0.downloadURL
+        } completionHandler: { url, error in
+            self.queue.async {
+                completionHandler(url, error)
+            }
+        }
     }
     
-    public func upload(
+    func upload(
         origin: BlobOrigin,
         setPersistParam: Bool,
         completionHandler: @escaping (URL?, String?, Error?) -> Void
@@ -70,30 +182,43 @@ public final class BlobURL: NSObject {
         genericBlobURL(blobID: nil, origin: origin) { blobServerInfo -> String in
             blobServerInfo.uploadURL.replacingOccurrences(of: "{persistBlob}", with: String(persistBlob))
         } completionHandler: { url, error in
-            AuthTokenManager.shared().obtainToken { authToken, err in
+            if error != nil {
                 self.queue.async {
-                    if error != nil {
-                        completionHandler(nil, nil, err)
+                    completionHandler(nil, nil, error)
+                }
+                return
+            }
+            
+            // Move this to a separate queue such that the semaphore inside `obtainBlobUploadToken` can't block the
+            // main queue
+            self.backgroundQueue.async {
+                self.obtainBlobUploadToken { token, err in
+                    if let err {
+                        self.queue.async {
+                            completionHandler(nil, nil, err)
+                        }
                     }
                     else {
-                        var authorization: String?
-                        if authToken != nil {
-                            authorization = "Token " + authToken!
+                        self.queue.async {
+                            completionHandler(url, token, nil)
                         }
-                        completionHandler(url, authorization, nil)
                     }
                 }
             }
         }
     }
     
-    public func done(blobID: Data, origin: BlobOrigin, completionHandler: @escaping (URL?, Error?) -> Void) {
-        genericBlobURL(blobID: blobID, origin: origin, extractURL: { blobServerInfo -> String in
-            blobServerInfo.doneURL
-        }, completionHandler: completionHandler)
+    func done(blobID: Data, origin: BlobOrigin, completionHandler: @escaping (URL?, Error?) -> Void) {
+        genericBlobURL(blobID: blobID, origin: origin) {
+            $0.doneURL
+        } completionHandler: { url, error in
+            self.queue.async {
+                completionHandler(url, error)
+            }
+        }
     }
     
-    public func done(blobID: Data, origin: BlobOrigin) async throws -> URL? {
+    func done(blobID: Data, origin: BlobOrigin) async throws -> URL? {
         try await withCheckedThrowingContinuation { continuation in
             self.done(blobID: blobID, origin: origin) { url, error in
                 
@@ -105,6 +230,15 @@ public final class BlobURL: NSObject {
             }
         }
     }
+        
+    func resetCaches() {
+        Task {
+            await blobTokenManager.resetCachedToken()
+        }
+        legacyAuthTokenManager.clearCache()
+    }
+    
+    // MARK: - Helper
     
     private func genericBlobURL(
         blobID: Data?,
@@ -116,31 +250,27 @@ public final class BlobURL: NSObject {
            let deviceID = serverConnector.deviceID,
            let deviceGroupID = NaClCrypto.shared()?.derivePublicKey(fromSecretKey: deviceGroupKeys.dgpk) {
             
-            serverInfoProvider
-                .mediatorServer(
-                    deviceGroupIDFirstByteHex: deviceGroupKeys
-                        .deviceGroupIDFirstByteHex
-                ) { mediatorServerInfo, err in
-                    if mediatorServerInfo == nil {
-                        completionHandler(nil, err)
-                        return
-                    }
-                
-                    let url = self.substituteBlobID(
-                        url: self.substituteDeviceID(
-                            url: self.substituteOrigin(url: extractURL(mediatorServerInfo!.blob), with: origin),
-                            deviceID: deviceID,
-                            deviceGroupID: deviceGroupID
-                        ),
-                        blobID: blobID
-                    )
-                    
-                    DDLogDebug("Blob mirror URL: \(url.absoluteString)")
-                    
-                    self.queue.async {
-                        completionHandler(url, nil)
-                    }
+            serverInfoProvider.mediatorServer(
+                deviceGroupIDFirstByteHex: deviceGroupKeys.deviceGroupIDFirstByteHex
+            ) { mediatorServerInfo, err in
+                if mediatorServerInfo == nil {
+                    completionHandler(nil, err)
+                    return
                 }
+                
+                let url = self.substituteBlobID(
+                    url: self.substituteDeviceID(
+                        url: self.substituteOrigin(url: extractURL(mediatorServerInfo!.blob), with: origin),
+                        deviceID: deviceID,
+                        deviceGroupID: deviceGroupID
+                    ),
+                    blobID: blobID
+                )
+                
+                DDLogDebug("Blob mirror URL: \(url.absoluteString)")
+                
+                completionHandler(url, nil)
+            }
         }
         else {
             serverInfoProvider.blobServer(ipv6: userSettings.enableIPv6) { blobServerInfo, err in
@@ -153,9 +283,7 @@ public final class BlobURL: NSObject {
                 
                 DDLogDebug("Blob server URL: \(url.absoluteString)")
                 
-                self.queue.async {
-                    completionHandler(url, nil)
-                }
+                completionHandler(url, nil)
             }
         }
     }
@@ -190,5 +318,71 @@ public final class BlobURL: NSObject {
             of: "{origin}",
             with: origin.originString
         ) : url
+    }
+        
+    private func obtainBlobUploadToken(completion completionParameter: @escaping (String?, Error?) -> Void) {
+        
+        // Ensure that only one thread accesses the upload token fetching at the time
+        // Otherwise there might be a race with the token fetching. Especially if the OnPrem fallback gets enabled
+        let result = uploadTokenBarrier.wait(timeout: uploadTokenBarrierTimeout)
+        
+        guard result == .success else {
+            completionParameter(nil, BlobURLError.timeout)
+            return
+        }
+        
+        func completion(token: String?, error: Error?) -> Void {
+            uploadTokenBarrier.signal()
+            completionParameter(token, error)
+        }
+        
+        Task {
+            guard onPremUploadTokenFallback.enabled == false else {
+                obtainLegacyOnPremToken(completion: completion(token:error:))
+                return
+            }
+            
+            do {
+                let token = try await blobTokenManager.obtainAuthorizationToken()
+                completion(token: token, error: nil)
+            }
+            catch BlobTokenManager.BlobTokenManagerError.notFound {
+                // Fallback only works for (Custom) OnPrem
+                guard appFlavorService.isOnPrem else {
+                    onPremUploadTokenFallback.enabled = false
+                    completion(token: nil, error: BlobTokenManager.BlobTokenManagerError.notFound)
+                    return
+                }
+                
+                onPremUploadTokenFallback.enabled = true
+                
+                obtainLegacyOnPremToken(completion: completion(token:error:))
+            }
+            catch {
+                completion(token: nil, error: error)
+            }
+        }
+    }
+    
+    private func obtainLegacyOnPremToken(completion: @escaping (String?, Error?) -> Void) {
+        guard appFlavorService.isOnPrem else {
+            onPremUploadTokenFallback.enabled = false
+            completion(nil, BlobURLError.fallbackNotSupported)
+            return
+        }
+        
+        legacyAuthTokenManager.obtainToken { authToken, error in
+            if let error {
+                self.onPremUploadTokenFallback.enabled = false
+                completion(nil, error)
+            }
+            else if let authToken {
+                completion("Token \(authToken)", nil)
+            }
+            else {
+                self.onPremUploadTokenFallback.enabled = false
+                completion(nil, BlobURLError.emptyToken)
+            }
+        }
     }
 }

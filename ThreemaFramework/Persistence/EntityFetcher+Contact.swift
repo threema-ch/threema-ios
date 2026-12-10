@@ -11,6 +11,37 @@ extension EntityFetcher {
         fetchEntities(entityName: "Contact", predicate: nil)
     }
     
+    /// Fetches `Contact.identity` as `ThreemaIdentity` using deterministic ordering with pagination.
+    ///
+    /// Results are distinct identities and sorted by `Contact.identity` to ensure
+    /// stable and reproducible ordering across calls, which is required for correct
+    /// batching behavior.
+    ///
+    /// - Parameters:
+    ///   - offset: The number of initial entities to skip. Used for pagination.
+    ///   - limit: The maximum number of entities to return. A value of `0` means no limit.
+    /// - Returns: An array of `Contact.identity` strings.
+    func contactIdentities(offset: Int, limit: Int) throws -> [ThreemaIdentity] {
+        let identityFieldName = self.managedObjectContext.fieldName(contactEntity: .identity)
+
+        let fetchRequest = NSFetchRequest<NSFetchRequestResult>(entityName: ContactEntity.name)
+        fetchRequest.propertiesToFetch = [identityFieldName]
+        fetchRequest.returnsDistinctResults = true
+        fetchRequest.resultType = .dictionaryResultType
+        fetchRequest.sortDescriptors = [
+            NSSortDescriptor(key: identityFieldName, ascending: true),
+        ]
+        fetchRequest.fetchOffset = offset
+        fetchRequest.fetchLimit = limit
+
+        return try managedObjectContext.performAndWait {
+            let result = try fetchRequest.execute() as? [[String: Any]] ?? []
+            return try result.compactMap {
+                try ThreemaIdentity(identity: $0[identityFieldName] as? String)
+            }
+        }
+    }
+
     public func gatewayContactEntities() -> [ContactEntity]? {
         fetchEntities(entityName: "Contact", predicate: .contactIsGateway)
     }

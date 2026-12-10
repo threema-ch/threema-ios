@@ -415,7 +415,7 @@ struct DataBackupTests {
         let phases = DataBackupProgress.Phase.allCases
 
         #expect(phases == [
-            .userData, .contacts, .distributionLists, .groups, .cspNonces, .polls, .messages, .finalizing,
+            .userData, .contacts, .distributionLists, .groups, .cspNonces, .d2dNonces, .polls, .messages, .finalizing,
         ])
         #expect(zip(phases, phases.dropFirst()).allSatisfy(<))
     }

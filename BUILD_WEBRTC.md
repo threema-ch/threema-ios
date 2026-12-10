@@ -32,12 +32,25 @@
     ./build-ios.sh <WebRTC Commit SHA> # See table below
     ```
 
-5. Remove existing framework and move to correct location
+    The build writes the framework to `artifacts/ios/WebRTC.xcframework`.
+
+### 3. Use your own build
+
+By default, the `WebRTC` binary target in `AudioSessionManager/Package.swift` downloads the framework hosted by Threema. To use your own build instead:
+
+1. Move `WebRTC.xcframework` to a location of your choice, for example the root of your iOS project:
 
     ```sh
-    rm -r ../<iOS Project Folder Name>/WebRTC.xcframework
     mv artifacts/ios/WebRTC.xcframework ../<iOS Project Folder Name>/
     ```
+
+2. In `AudioSessionManager/Package.swift`, replace the `url:` and `checksum:` arguments of the `WebRTC` binary target with a `path:`. The path is relative to the `AudioSessionManager` folder:
+
+    ```swift
+    .binaryTarget(name: "WebRTC", path: "../WebRTC.xcframework"),
+    ```
+
+3. Keep this change out of your commits. To switch back to the hosted framework, restore `AudioSessionManager/Package.swift`.
 
 ## Versions
 

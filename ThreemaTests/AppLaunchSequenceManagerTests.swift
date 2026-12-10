@@ -121,6 +121,25 @@ struct AppLaunchSequenceManagerTests {
         }
     }
 
+    // MARK: - Local data backup restore cleanup
+
+    @Test("The cleanup of an incomplete local backup restore runs before the identity is read")
+    func localBackupRestoreCleanupRunsBeforeIdentityRead() async {
+        let reader = IdentityReader(responses: [], fallback: .identity(ThreemaIdentity("ECHOECHO")))
+        var identityReadCountAtCleanup: Int?
+        let manager = makeManager(
+            reader: reader,
+            appSetupState: (.notSetup, .keychainUnreadable),
+            cleanUpLocalBackupRestore: {
+                identityReadCountAtCleanup = reader.callCount
+            }
+        )
+
+        _ = await manager.run()
+
+        #expect(identityReadCountAtCleanup == 0)
+    }
+
     // MARK: - Test helpers
 
     private final class IdentityReader {
@@ -159,12 +178,14 @@ struct AppLaunchSequenceManagerTests {
         reader: IdentityReader,
         attempts: Int = 3,
         appSetupState: (state: AppSetupState, unavailable: AppSetup.StateUnavailableReason?) = (.notSetup, nil),
-        appLaunchManager: AppLaunchManagerMock? = nil
+        appLaunchManager: AppLaunchManagerMock? = nil,
+        cleanUpLocalBackupRestore: @escaping () -> Void = { /* no-op */ }
     ) -> AppLaunchSequenceManager {
         AppLaunchSequenceManager(
             bootstrap: .mock(appLaunchManager: appLaunchManager),
             loadThreemaIdentity: { try reader.read() },
             resolveAppSetupState: { appSetupState },
+            cleanUpLocalBackupRestore: cleanUpLocalBackupRestore,
             missingIdentityConfirmationAttempts: attempts,
             // No delay so the retries do not slow the test down.
             missingIdentityConfirmationDelay: nil

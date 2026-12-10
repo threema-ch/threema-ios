@@ -73,3 +73,25 @@ final class LoadingCoordinator: Coordinator {
         viewModel.setLocked()
     }
 }
+
+// MARK: - MigrationProgressPresenting
+
+extension LoadingCoordinator: MigrationProgressPresenting {
+    func showMigrationProgress(completedSteps: Int, totalSteps: Int) {
+        presentingNavigationViewController.popToRootViewController(animated: false)
+        viewModel.setMigrating(completedSteps: completedSteps, totalSteps: totalSteps)
+
+        // The migrations block the main thread, thus the change would only be drawn after the last one. Committing the
+        // transaction draws it right away.
+        guard let view = loadingViewController.view else {
+            return
+        }
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
+        CATransaction.flush()
+    }
+
+    func hideMigrationProgress() {
+        viewModel.setLoading()
+    }
+}

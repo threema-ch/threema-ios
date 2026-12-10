@@ -34,7 +34,8 @@ final class GlobalSearchDataSource: UITableViewDiffableDataSource<GlobalSearch.S
     
     private weak var tableView: UITableView?
     private weak var entityFetcher: EntityFetcher?
-    
+    private let userSettings: any UserSettingsProtocol
+
     /// The default interval the source fetches messages in, 1d
     private let dateInterval = TimeInterval(-86400)
     private let dateIntervalBaseCoefficient = 2.0
@@ -50,10 +51,15 @@ final class GlobalSearchDataSource: UITableViewDiffableDataSource<GlobalSearch.S
     
     // MARK: - Lifecycle
     
-    init(tableview: UITableView, entityManager: EntityManager) {
-        
+    init(
+        tableview: UITableView,
+        entityManager: EntityManager,
+        userSettings: any UserSettingsProtocol,
+        settingsStore: any SettingsStoreProtocol
+    ) {
         self.tableView = tableview
-        
+        self.userSettings = userSettings
+
         self.entityFetcher = entityManager.entityFetcher
         self.oldestMessageDate = entityFetcher!.dateOfOldestMessage()
         self.dateIntervalCoefficient = dateIntervalBaseCoefficient
@@ -105,6 +111,7 @@ final class GlobalSearchDataSource: UITableViewDiffableDataSource<GlobalSearch.S
                 }
                 
                 let messageCell: GlobalSearchResultsTableViewCell = tableView.dequeueCell(for: indexPath)
+                messageCell.settingsStore = settingsStore
                 messageCell.message = message
                 return messageCell
             }
@@ -221,7 +228,7 @@ final class GlobalSearchDataSource: UITableViewDiffableDataSource<GlobalSearch.S
         let conversations = entityFetcher.matchingConversationsForGlobalSearch(
             containing: currentSearchText,
             scope: currentSearchScope,
-            hidePrivateChats: UserSettings.shared().hidePrivateChats
+            hidePrivateChats: userSettings.hidePrivateChats
         )
         
         // We do not show the section if we have no conversations

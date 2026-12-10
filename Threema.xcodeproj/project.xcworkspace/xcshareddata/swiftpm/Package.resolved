@@ -1,5 +1,5 @@
 {
-  "originHash" : "7ebda31d2cdb2d01ab3c626ccd176cd5dad96209d79f553df9835e925771f279",
+  "originHash" : "7c347db82f5026d774fd48bd94eae4fad5813d838936d2c936bba082fa1ae00d",
   "pins" : [
     {
       "identity" : "chunked-dc-swift",
@@ -147,7 +147,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/threema-ch/sentry-cocoa",
       "state" : {
-        "revision" : "04e176269abb0d2ffdcc0a8b4fc82217a2ff4c78"
+        "revision" : "fd237b12236005ef125729b51ad0f5dcbd7406d0"
       }
     },
     {

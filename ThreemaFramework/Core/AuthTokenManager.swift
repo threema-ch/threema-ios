@@ -1,13 +1,19 @@
 import Foundation
 
+public protocol AuthTokenManagerProtocol {
+    typealias AuthTokenCompletionHandler = (String?, Error?) -> Void
+
+    func obtainToken(completionHandler: @escaping AuthTokenCompletionHandler)
+    func clearCache()
+}
+
 /// Obtains and manages authentication tokens for access to OnPrem servers.
-public final class AuthTokenManager {
-    public typealias AuthTokenCompletionHandler = (String?, Error?) -> Void
+public final class AuthTokenManager: AuthTokenManagerProtocol {
 
     private var authToken: String?
     private var queue = DispatchQueue(label: "AuthTokenManager")
     private var isFetching = false
-    private var completionHandlers: [AuthTokenCompletionHandler] = []
+    private var completionHandlers: [AuthTokenManagerProtocol.AuthTokenCompletionHandler] = []
     
     private static let authTokenManager = AuthTokenManager()
     
@@ -15,7 +21,7 @@ public final class AuthTokenManager {
         authTokenManager
     }
     
-    public func obtainToken(completionHandler: @escaping AuthTokenCompletionHandler) {
+    public func obtainToken(completionHandler: @escaping AuthTokenManagerProtocol.AuthTokenCompletionHandler) {
         if !TargetManager.isOnPrem {
             completionHandler(nil, nil)
             return

@@ -5,7 +5,7 @@ import ThreemaEssentials
 import ThreemaProtocols
 
 public final class EntityManager: NSObject {
-    
+
     let dbContext: DatabaseContextProtocol
     static let getOrCreateContactQueue = DispatchQueue(label: "ch.threema.EntityManager.getOrCreateContactQueue")
     static let getOrCreateConversationQueue =
@@ -99,21 +99,28 @@ public final class EntityManager: NSObject {
         }
     }
 
-    // Save the current context it has changes and
-    // the main context is the current context a child context.
+    /// Save the current context it has changes and
+    /// the main context is the current context a child context.
     public func save() throws {
-        try internalSave()
+        try dbContext.current.performAndWait {
+            try internalSave()
+        }
     }
 
-    // Rollback the current DB context
+    /// Rollback the current DB context.
     public func rollback() {
-        dbContext.current.rollback()
+        dbContext.current.performAndWait {
+            dbContext.current.rollback()
+        }
     }
     
-    // Rollback the current and the main DB context
+    /// Rollback the current and the main DB context.
     public func fullRollback() {
-        dbContext.current.rollback()
-        dbContext.main.rollback()
+        rollback()
+
+        dbContext.main.performAndWait {
+            dbContext.main.rollback()
+        }
     }
     
     // MARK: - Managed Object Context functions

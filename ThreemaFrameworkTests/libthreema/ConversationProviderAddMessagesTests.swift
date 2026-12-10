@@ -662,6 +662,36 @@ struct ConversationProviderAddMessagesTests {
         ) == nil)
     }
 
+    @Test func `addMessages rolls back all messages when one fails without existing conversation`() throws {
+        let (conversationProvider, _, testDatabase) = makeSUT()
+
+        let expectedSender: LibthreemaThreemaID = "ECHOECHO"
+
+        testDatabase.preparer.save {
+            testDatabase.preparer.createContact(identity: expectedSender)
+        }
+
+        // First message is valid; the second references a contact that does not exist and throws.
+        let validMessage = try libthreemaMessageState(
+            conversationID: .contact(expectedSender),
+            creatorIdentity: expectedSender,
+            body: .text(TextMessageState(original: MessageText(text: "Valid"), revisions: []))
+        )
+        let failingMessage = try libthreemaMessageState(
+            conversationID: .contact("NOEXIST0"),
+            creatorIdentity: "NOEXIST0"
+        )
+
+        // Act & Assert
+
+        #expect(throws: ProviderError.ContractViolation("Contact not found")) {
+            try conversationProvider.addMessages(messages: [validMessage, failingMessage])
+        }
+
+        // All the messages and its conversation must have been rolled back
+        #expect(testDatabase.entityManager.entityFetcher.conversationEntity(for: expectedSender) == nil)
+    }
+
     // MARK: Test addMessages with duplicate message id
 
     @Test func `addMessages with duplicate message id throws`() throws {

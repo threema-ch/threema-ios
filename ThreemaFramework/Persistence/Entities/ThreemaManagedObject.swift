@@ -15,6 +15,10 @@ public class ThreemaManagedObject: NSManagedObject {
 
     // MARK: - Encrypted field getter & setter
 
+    private var entityCryptoManager: EntityCryptoManager {
+        (managedObjectContext as? ThreemaManagedObjectContext)?.entityCryptoManager ?? .shared
+    }
+
     // MARK: Data
     
     func encryptOptional(_ newValue: Data?, forKey fieldName: String) {
@@ -22,7 +26,7 @@ public class ThreemaManagedObject: NSManagedObject {
         
         // If `newValue` is not nil we encrypt it
         if let newValue {
-            let encryptedNewValue = EntityCryptoManager.shared.encrypt(newValue)
+            let encryptedNewValue = entityCryptoManager.encrypt(newValue)
             // Save the encrypted value to CoreData
             setPrimitiveValue(encryptedNewValue, forKey: fieldName)
         }
@@ -40,7 +44,7 @@ public class ThreemaManagedObject: NSManagedObject {
         // If `cache` is nil and there is a value in CoreData
         if cache == nil, let encrypted = primitiveValue(forKey: fieldName) as? Data {
             // Decrypt the value and assign it to `cache`
-            cache = EntityCryptoManager.shared.decrypt(encrypted)
+            cache = entityCryptoManager.decrypt(encrypted)
         }
         
         didAccessValue(forKey: fieldName)
@@ -50,7 +54,7 @@ public class ThreemaManagedObject: NSManagedObject {
         willChangeValue(forKey: fieldName)
         
         // Encrypt `newValue`
-        let encryptedNewValue = EntityCryptoManager.shared.encrypt(newValue)
+        let encryptedNewValue = entityCryptoManager.encrypt(newValue)
         
         // Save to CoreData
         setPrimitiveValue(encryptedNewValue, forKey: fieldName)
@@ -75,7 +79,7 @@ public class ThreemaManagedObject: NSManagedObject {
         }
         
         // Decrypt value from CoreData and assign it to `cache`
-        cache = EntityCryptoManager.shared.decrypt(encryptedData)
+        cache = entityCryptoManager.decrypt(encryptedData)
     }
     
     // MARK: String
@@ -86,7 +90,7 @@ public class ThreemaManagedObject: NSManagedObject {
         // If `newValue` is not nil we encrypt it
         var encryptedValue: Data?
         if let newValue {
-            encryptedValue = EntityCryptoManager.shared.encrypt(newValue)
+            encryptedValue = entityCryptoManager.encrypt(newValue)
         }
         
         // Save to CoreData
@@ -100,7 +104,7 @@ public class ThreemaManagedObject: NSManagedObject {
         // If `cache` is nil and there is a value in CoreData
         if cache == nil, let encrypted = primitiveValue(forKey: fieldName) as? Data {
             // Decrypt the value and assign it to `cache`
-            cache = EntityCryptoManager.shared.decrypt(encrypted)
+            cache = entityCryptoManager.decrypt(encrypted)
         }
         
         didAccessValue(forKey: fieldName)
@@ -110,7 +114,7 @@ public class ThreemaManagedObject: NSManagedObject {
         willChangeValue(forKey: fieldName)
 
         // Encrypt `newValue`
-        let encryptedValue: Data = EntityCryptoManager.shared.encrypt(newValue)
+        let encryptedValue: Data = entityCryptoManager.encrypt(newValue)
         
         // Save to CoreData
         setPrimitiveValue(encryptedValue, forKey: fieldName)
@@ -135,7 +139,7 @@ public class ThreemaManagedObject: NSManagedObject {
         }
         
         // Decrypt value from CoreData and assign it to `cache`
-        cache = EntityCryptoManager.shared.decrypt(encryptedData)
+        cache = entityCryptoManager.decrypt(encryptedData)
     }
     
     // MARK: Int16
@@ -146,7 +150,7 @@ public class ThreemaManagedObject: NSManagedObject {
         // Encrypt it
         var encryptedValue: Data?
         if let newValue {
-            encryptedValue = EntityCryptoManager.shared.encrypt(newValue)
+            encryptedValue = entityCryptoManager.encrypt(newValue)
         }
         
         // Save to CoreData
@@ -160,7 +164,7 @@ public class ThreemaManagedObject: NSManagedObject {
         // If `cache` is nil and there is a value in CoreData
         if cache == nil, let encrypted = primitiveValue(forKey: fieldName) as? Data {
             // Decrypt the value and assign it to `cache`
-            cache = EntityCryptoManager.shared.decrypt(encrypted)
+            cache = entityCryptoManager.decrypt(encrypted)
         }
         
         didAccessValue(forKey: fieldName)
@@ -170,7 +174,7 @@ public class ThreemaManagedObject: NSManagedObject {
         willChangeValue(forKey: fieldName)
 
         // Encrypt `newValue`
-        let encryptedValue: Data = EntityCryptoManager.shared.encrypt(newValue)
+        let encryptedValue: Data = entityCryptoManager.encrypt(newValue)
         
         // Save to CoreData
         setPrimitiveValue(encryptedValue, forKey: fieldName)
@@ -195,7 +199,7 @@ public class ThreemaManagedObject: NSManagedObject {
         }
         
         // Decrypt value from CoreData and assign it to `cache`
-        cache = EntityCryptoManager.shared.decrypt(encryptedData)
+        cache = entityCryptoManager.decrypt(encryptedData)
     }
     
     // MARK: Int32
@@ -206,7 +210,7 @@ public class ThreemaManagedObject: NSManagedObject {
         // Encrypt it
         var encryptedValue: Data?
         if let newValue {
-            encryptedValue = EntityCryptoManager.shared.encrypt(newValue)
+            encryptedValue = entityCryptoManager.encrypt(newValue)
         }
         
         // Save to CoreData
@@ -220,7 +224,7 @@ public class ThreemaManagedObject: NSManagedObject {
         // If `cache` is nil and there is a value in CoreData
         if cache == nil, let encrypted = primitiveValue(forKey: fieldName) as? Data {
             // Decrypt the value and assign it to `cache`
-            cache = EntityCryptoManager.shared.decrypt(encrypted)
+            cache = entityCryptoManager.decrypt(encrypted)
         }
         
         didAccessValue(forKey: fieldName)
@@ -230,7 +234,7 @@ public class ThreemaManagedObject: NSManagedObject {
         willChangeValue(forKey: fieldName)
 
         // Encrypt `newValue`
-        let encryptedValue: Data = EntityCryptoManager.shared.encrypt(newValue)
+        let encryptedValue: Data = entityCryptoManager.encrypt(newValue)
         
         // Save to CoreData
         setPrimitiveValue(encryptedValue, forKey: fieldName)
@@ -255,7 +259,7 @@ public class ThreemaManagedObject: NSManagedObject {
         }
         
         // Decrypt value from CoreData and assign it to `cache`
-        cache = EntityCryptoManager.shared.decrypt(encryptedData)
+        cache = entityCryptoManager.decrypt(encryptedData)
     }
     
     // MARK: Int64
@@ -266,7 +270,7 @@ public class ThreemaManagedObject: NSManagedObject {
         // Encrypt it
         var encryptedValue: Data?
         if let newValue {
-            encryptedValue = EntityCryptoManager.shared.encrypt(newValue)
+            encryptedValue = entityCryptoManager.encrypt(newValue)
         }
         
         // Save to CoreData
@@ -280,7 +284,7 @@ public class ThreemaManagedObject: NSManagedObject {
         // If `cache` is nil and there is a value in CoreData
         if cache == nil, let encrypted = primitiveValue(forKey: fieldName) as? Data {
             // Decrypt the value and assign it to `cache`
-            cache = EntityCryptoManager.shared.decrypt(encrypted)
+            cache = entityCryptoManager.decrypt(encrypted)
         }
         
         didAccessValue(forKey: fieldName)
@@ -290,7 +294,7 @@ public class ThreemaManagedObject: NSManagedObject {
         willChangeValue(forKey: fieldName)
 
         // Encrypt `newValue`
-        let encryptedValue: Data = EntityCryptoManager.shared.encrypt(newValue)
+        let encryptedValue: Data = entityCryptoManager.encrypt(newValue)
         
         // Save to CoreData
         setPrimitiveValue(encryptedValue, forKey: fieldName)
@@ -315,7 +319,7 @@ public class ThreemaManagedObject: NSManagedObject {
         }
         
         // Decrypt value from CoreData and assign it to `cache`
-        cache = EntityCryptoManager.shared.decrypt(encryptedData)
+        cache = entityCryptoManager.decrypt(encryptedData)
     }
     
     // MARK: Double
@@ -326,7 +330,7 @@ public class ThreemaManagedObject: NSManagedObject {
         // Encrypt it
         var encryptedValue: Data?
         if let newValue {
-            encryptedValue = EntityCryptoManager.shared.encrypt(newValue)
+            encryptedValue = entityCryptoManager.encrypt(newValue)
         }
         
         // Save to CoreData
@@ -340,7 +344,7 @@ public class ThreemaManagedObject: NSManagedObject {
         // If `cache` is nil and there is a value in CoreData
         if cache == nil, let encrypted = primitiveValue(forKey: fieldName) as? Data {
             // Decrypt the value and assign it to `cache`
-            cache = EntityCryptoManager.shared.decrypt(encrypted)
+            cache = entityCryptoManager.decrypt(encrypted)
         }
         
         didAccessValue(forKey: fieldName)
@@ -350,7 +354,7 @@ public class ThreemaManagedObject: NSManagedObject {
         willChangeValue(forKey: fieldName)
 
         // Encrypt `newValue`
-        let encryptedValue: Data = EntityCryptoManager.shared.encrypt(newValue)
+        let encryptedValue: Data = entityCryptoManager.encrypt(newValue)
         
         // Save to CoreData
         setPrimitiveValue(encryptedValue, forKey: fieldName)
@@ -375,7 +379,7 @@ public class ThreemaManagedObject: NSManagedObject {
         }
         
         // Decrypt value from CoreData and assign it to `cache`
-        cache = EntityCryptoManager.shared.decrypt(encryptedData)
+        cache = entityCryptoManager.decrypt(encryptedData)
     }
     
     // MARK: Float
@@ -386,7 +390,7 @@ public class ThreemaManagedObject: NSManagedObject {
         // Encrypt it
         var encryptedValue: Data?
         if let newValue {
-            encryptedValue = EntityCryptoManager.shared.encrypt(newValue)
+            encryptedValue = entityCryptoManager.encrypt(newValue)
         }
         
         // Save to CoreData
@@ -400,7 +404,7 @@ public class ThreemaManagedObject: NSManagedObject {
         // If `cache` is nil and there is a value in CoreData
         if cache == nil, let encrypted = primitiveValue(forKey: fieldName) as? Data {
             // Decrypt the value and assign it to `cache`
-            cache = EntityCryptoManager.shared.decrypt(encrypted)
+            cache = entityCryptoManager.decrypt(encrypted)
         }
         
         didAccessValue(forKey: fieldName)
@@ -410,7 +414,7 @@ public class ThreemaManagedObject: NSManagedObject {
         willChangeValue(forKey: fieldName)
 
         // Encrypt `newValue`
-        let encryptedValue: Data = EntityCryptoManager.shared.encrypt(newValue)
+        let encryptedValue: Data = entityCryptoManager.encrypt(newValue)
         
         // Save to CoreData
         setPrimitiveValue(encryptedValue, forKey: fieldName)
@@ -435,7 +439,7 @@ public class ThreemaManagedObject: NSManagedObject {
         }
         
         // Decrypt value from CoreData and assign it to `cache`
-        cache = EntityCryptoManager.shared.decrypt(encryptedData)
+        cache = entityCryptoManager.decrypt(encryptedData)
     }
     
     // MARK: Date
@@ -446,7 +450,7 @@ public class ThreemaManagedObject: NSManagedObject {
         // Encrypt it
         var encryptedValue: Data?
         if let newValue {
-            encryptedValue = EntityCryptoManager.shared.encrypt(newValue)
+            encryptedValue = entityCryptoManager.encrypt(newValue)
         }
         
         // Save to CoreData
@@ -460,7 +464,7 @@ public class ThreemaManagedObject: NSManagedObject {
         // If `cache` is nil and there is a value in CoreData
         if cache == nil, let encrypted = primitiveValue(forKey: fieldName) as? Data {
             // Decrypt the value and assign it to `cache`
-            cache = EntityCryptoManager.shared.decrypt(encrypted)
+            cache = entityCryptoManager.decrypt(encrypted)
         }
         
         didAccessValue(forKey: fieldName)
@@ -470,7 +474,7 @@ public class ThreemaManagedObject: NSManagedObject {
         willChangeValue(forKey: fieldName)
 
         // Encrypt `newValue`
-        let encryptedValue: Data = EntityCryptoManager.shared.encrypt(newValue)
+        let encryptedValue: Data = entityCryptoManager.encrypt(newValue)
         
         // Save to CoreData
         setPrimitiveValue(encryptedValue, forKey: fieldName)
@@ -495,7 +499,7 @@ public class ThreemaManagedObject: NSManagedObject {
         }
         
         // Decrypt value from CoreData and assign it to `cache`
-        cache = EntityCryptoManager.shared.decrypt(encryptedData)
+        cache = entityCryptoManager.decrypt(encryptedData)
     }
     
     // MARK: Bool
@@ -506,7 +510,7 @@ public class ThreemaManagedObject: NSManagedObject {
         // Encrypt it
         var encryptedValue: Data?
         if let newValue {
-            encryptedValue = EntityCryptoManager.shared.encrypt(newValue)
+            encryptedValue = entityCryptoManager.encrypt(newValue)
         }
         
         // Save to CoreData
@@ -520,7 +524,7 @@ public class ThreemaManagedObject: NSManagedObject {
         // If `cache` is nil and there is a value in CoreData
         if cache == nil, let encrypted = primitiveValue(forKey: fieldName) as? Data {
             // Decrypt the value and assign it to `cache`
-            cache = EntityCryptoManager.shared.decrypt(encrypted)
+            cache = entityCryptoManager.decrypt(encrypted)
         }
         
         didAccessValue(forKey: fieldName)
@@ -530,7 +534,7 @@ public class ThreemaManagedObject: NSManagedObject {
         willChangeValue(forKey: fieldName)
 
         // Encrypt `newValue`
-        let encryptedValue: Data = EntityCryptoManager.shared.encrypt(newValue)
+        let encryptedValue: Data = entityCryptoManager.encrypt(newValue)
         
         // Save to CoreData
         setPrimitiveValue(encryptedValue, forKey: fieldName)
@@ -555,7 +559,7 @@ public class ThreemaManagedObject: NSManagedObject {
         }
         
         // Decrypt value from CoreData and assign it to `cache`
-        cache = EntityCryptoManager.shared.decrypt(encryptedData)
+        cache = entityCryptoManager.decrypt(encryptedData)
     }
     
     // MARK: GroupDeliveryReceipt
@@ -568,7 +572,7 @@ public class ThreemaManagedObject: NSManagedObject {
         if let newValue {
             let transformer = GroupDeliveryReceiptValueTransformer()
             let encoded: Data = transformer.reverseTransformedValue(newValue) as! Data
-            encryptedValue = EntityCryptoManager.shared.encrypt(encoded)
+            encryptedValue = entityCryptoManager.encrypt(encoded)
         }
         
         // Save to CoreData
@@ -582,7 +586,7 @@ public class ThreemaManagedObject: NSManagedObject {
         // If `cache` is nil and there is a value in CoreData
         if cache == nil, let encrypted = primitiveValue(forKey: fieldName) as? Data {
             // Decrypt the value, decode it and assign it to `cache`
-            let decryptedValue: Data = EntityCryptoManager.shared.decrypt(encrypted)
+            let decryptedValue: Data = entityCryptoManager.decrypt(encrypted)
             let transformer = GroupDeliveryReceiptValueTransformer()
             cache = transformer.transformedValue(decryptedValue) as? [GroupDeliveryReceipt]
         }

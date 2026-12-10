@@ -60,18 +60,28 @@ public actor BlobManager: BlobManagerProtocol {
     /// - Parameters:
     ///   - entityManager: EntityManager to be used to fetch and save, default is
     ///                    `EntityManager(withChildContextForBackgroundProcess: true)`
+    ///   - groupManager: Group manager to use. If it is not set a new group manager using `entityManager` is created
     ///   - sessionManager: URLSessionManager, default is `URLSessionManager.shared`
     ///   - serverConnector: ServerConnector, default is `ServerConnector.shared`
+    ///   - serverAPIConnector: Server API connector, default is a new instance
     ///   - serverInfoProvider: ServerInfoProviderFactory, default is
     ///                         `ServerInfoProviderFactory.makeServerInfoProvider()`
+    ///   - legacyAuthTokenManager: Service used to fetch legacy authentication token on OnPrem, default is
+    ///                             `AuthTokenManager.shared()`
+    ///   - myIdentityStore: My identity store, default is `MyIdentityStore.shared()`
     ///   - userSettings: UserSettingsProtocol, default is `UserSettings.shared()`
+    ///   - appFlavorService: Inject app flavor for `BlobURL`, default is a new `AppFlavorService` instance
     init(
         entityManager: EntityManager? = nil,
         groupManager: GroupManagerProtocol? = nil,
         sessionManager: URLSessionManager = URLSessionManager.shared,
         serverConnector: ServerConnectorProtocol = ServerConnector.shared(),
+        serverAPIConnector: ServerAPIConnecting = ServerAPIConnector(),
         serverInfoProvider: ServerInfoProvider = ServerInfoProviderFactory.makeServerInfoProvider(),
-        userSettings: UserSettingsProtocol = UserSettings.shared()
+        legacyAuthTokenManager: AuthTokenManagerProtocol = AuthTokenManager.shared(),
+        myIdentityStore: MyIdentityStoreProtocol = MyIdentityStore.shared(),
+        userSettings: UserSettingsProtocol = UserSettings.shared(),
+        appFlavorService: AppFlavorServiceProtocol = AppFlavorService()
     ) {
         self.injectedEntityManager = entityManager
         self.injectedGroupManager = groupManager
@@ -80,10 +90,18 @@ public actor BlobManager: BlobManagerProtocol {
         self.serverInfoProvider = serverInfoProvider
         self.userSettings = userSettings
 
+        let blobTokenManager = BlobTokenManager(
+            serverAPIConnector: serverAPIConnector,
+            myIdentityStore: myIdentityStore
+        )
+        
         self.blobURL = BlobURL(
             serverConnector: serverConnector,
+            serverInfoProvider: serverInfoProvider,
+            blobTokenManager: blobTokenManager,
+            legacyAuthTokenManager: legacyAuthTokenManager,
             userSettings: userSettings,
-            serverInfoProvider: serverInfoProvider
+            appFlavorService: appFlavorService
         )
         self.blobDownloader = BlobDownloader(blobURL: blobURL, sessionManager: sessionManager)
         self.blobUploader = BlobUploader(blobURL: blobURL, sessionManager: sessionManager)

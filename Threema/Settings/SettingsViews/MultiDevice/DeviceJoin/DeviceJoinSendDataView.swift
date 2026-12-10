@@ -1,5 +1,6 @@
 import CocoaLumberjackSwift
 import SwiftUI
+import ThreemaFramework
 import ThreemaMacros
 
 struct DeviceJoinSendDataView: View {
@@ -9,6 +10,7 @@ struct DeviceJoinSendDataView: View {
     @State private var sendingText = #localize("multi_device_join_sending_data")
     @State private var showSendingError = false
     @State private var showThreemaWebError = false
+    @State private var idleTimerClaim: IdleTimerClaim?
 
     var body: some View {
         VStack {
@@ -29,8 +31,10 @@ struct DeviceJoinSendDataView: View {
             }
         }
         .onAppear {
-            UIApplication.shared.isIdleTimerDisabled = true
-            
+            if idleTimerClaim == nil {
+                idleTimerClaim = IdleTimerManager.shared.claim(for: "linking a device")
+            }
+
             sendData()
             
             // Workaround if somebody waits looking at their device.
@@ -53,7 +57,10 @@ struct DeviceJoinSendDataView: View {
             }
         }
         .onDisappear {
-            UIApplication.shared.isIdleTimerDisabled = false
+            if let idleTimerClaim {
+                IdleTimerManager.shared.release(idleTimerClaim)
+                self.idleTimerClaim = nil
+            }
         }
         .alert(
             #localize("multi_device_join_failed_to_send_data_title"),

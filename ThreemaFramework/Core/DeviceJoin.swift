@@ -828,8 +828,8 @@ extension Group {
         syncGroup.update(state: state)
         
         syncGroup.deprecatedNotificationSoundPolicyOverride.default = Common_Unit()
-        // `notification_trigger_policy_override` is currently not supported on iOS: IOS-5207
-        syncGroup.notificationTriggerPolicyOverride.default = Common_Unit()
+        
+        syncGroup.update(pushSetting: pushSetting)
         
         syncGroup.memberIdentities.identities = allActiveMemberIdentitiesWithoutCreator
         

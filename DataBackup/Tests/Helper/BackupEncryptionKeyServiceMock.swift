@@ -14,6 +14,7 @@ public final class BackupEncryptionKeyServiceMock: BackupEncryptionKeyServicePro
         case renewKey
         case deleteKey
         case markKeyAsDefault
+        case adoptKey(String)
     }
 
     // MARK: - Private types
@@ -24,6 +25,7 @@ public final class BackupEncryptionKeyServiceMock: BackupEncryptionKeyServicePro
         var mockRenewKey: @Sendable () throws -> Void = { /* no-op */ }
         var mockDeleteKey: @Sendable () throws -> Void = { /* no-op */ }
         var mockMarkKeyAsDefault: @Sendable () throws -> Void = { /* no-op */ }
+        var mockAdoptKey: @Sendable (String) throws -> Void = { _ in /* no-op */ }
     }
 
     // MARK: - Private properties
@@ -62,6 +64,11 @@ public final class BackupEncryptionKeyServiceMock: BackupEncryptionKeyServicePro
         set { state.withLock { $0.mockMarkKeyAsDefault = newValue } }
     }
 
+    public var mockAdoptKey: @Sendable (String) throws -> Void {
+        get { state.withLock { $0.mockAdoptKey } }
+        set { state.withLock { $0.mockAdoptKey = newValue } }
+    }
+
     // MARK: - Public methods
 
     public func reset() {
@@ -90,6 +97,14 @@ public final class BackupEncryptionKeyServiceMock: BackupEncryptionKeyServicePro
             return $0.mockMarkKeyAsDefault
         }
         try stub()
+    }
+
+    public func adoptKey(_ key: String) throws {
+        let stub: @Sendable (String) throws -> Void = state.withLock {
+            $0.calls.append(.adoptKey(key))
+            return $0.mockAdoptKey
+        }
+        try stub(key)
     }
 }
 

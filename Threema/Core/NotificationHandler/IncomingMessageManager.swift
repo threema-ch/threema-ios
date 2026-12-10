@@ -50,6 +50,9 @@ final class IncomingMessageManager: NSObject {
         self.businessInjector = backgroundBusinessInjector
         self.notificationManager = NotificationManager(businessInjector: backgroundBusinessInjector)
         self.inAppUserNotificationManager = inAppUserNotificationManager
+        super.init()
+
+        CallTracker.shared.delegate = self
     }
     
     override convenience init() {
@@ -133,20 +136,22 @@ final class IncomingMessageManager: NSObject {
     }
     
     /// Show notification for pending user notification is missing on notification center.
+    ///
+    /// Uses `backgroundPendingUserNotificationManager`, whose context is the one of `businessInjector` this runs in.
     func showIsNotPending() {
         businessInjector.entityManager.performAndWait {
-            if let pendingUserNotificationsAreNotPending = self.pendingUserNotificationManager
+            if let pendingUserNotificationsAreNotPending = self.backgroundPendingUserNotificationManager
                 .pendingUserNotificationsAreNotPending() {
                 for pendingUserNotification in pendingUserNotificationsAreNotPending {
                     self.show(
                         pendingUserNotification: pendingUserNotification,
-                        pendingUserNotificationManager: self.pendingUserNotificationManager,
+                        pendingUserNotificationManager: self.backgroundPendingUserNotificationManager,
                         pushSettingManager: self.businessInjector.pushSettingManager,
                         groupManager: self.businessInjector.groupManager,
                         entityManager: self.businessInjector.entityManager
                     )
                     .done { _ in
-                        self.pendingUserNotificationManager
+                        self.backgroundPendingUserNotificationManager
                             .addAsProcessed(pendingUserNotification: pendingUserNotification)
                     }
                 }
@@ -293,6 +298,31 @@ final class IncomingMessageManager: NSObject {
                             }
                         }
                     }
+            }
+        }
+    }
+}
+
+// MARK: - CallTrackerDelegate
+
+extension IncomingMessageManager: CallTrackerDelegate {
+    /// Unarchives the conversation the message was saved in and updates the unread message count if needed.
+    func callTracker(didSave savedMessage: CallTracker.SavedSystemMessage) {
+        // Not waited for from the main thread: the background context is a child of the main context, its blocks
+        // (e.g. of the message processor) can wait for the main thread
+        let entityManager = businessInjector.entityManager
+        entityManager.perform {
+            guard let conversation = entityManager.entityFetcher
+                .existingObject(with: savedMessage.conversationObjectID) as? ConversationEntity else {
+                DDLogError("[Call:Tracker] [cid=\(savedMessage.callID)]: Conversation of saved system message not found")
+                return
+            }
+
+            ConversationActions(businessInjector: self.businessInjector).unarchive(conversation)
+
+            if savedMessage.isUnread {
+                NotificationManager(businessInjector: self.businessInjector)
+                    .updateUnreadMessagesCount(baseMessageObjectID: savedMessage.systemMessageObjectID)
             }
         }
     }
@@ -488,9 +518,13 @@ extension IncomingMessageManager: MessageProcessorDelegate {
         }
     }
 
-    public func chatQueueDry() { }
+    public func chatQueueDry() {
+        CallTracker.shared.chatQueueDry()
+    }
     
-    public func reflectionQueueDry() { }
+    public func reflectionQueueDry() {
+        CallTracker.shared.reflectionQueueDry()
+    }
     
     public func processTypingIndicator(_ message: TypingIndicatorMessage) {
         TypingIndicatorManager.sharedInstance.setTypingIndicator(for: message.fromIdentity, typing: message.typing)

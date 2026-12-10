@@ -97,12 +97,12 @@ Config file for the share extension target. Do **NOT CHANGE** these values!
 Check appearances in the attributes inspector.\
 Path: `ThreemaFramework/Resources/Framework Symbols.xcassets`
 
-| Name                          | Description                                               | Type   | Size                 | Appearances | Mandatory |
-| ----------------------------- | --------------------------------------------------------- | :----: | -------------------- | ----------- | :-------: |
-| `VoipCustom`                  | Shown in iOS call overlay to open to app                  | `.svg` | 40x40                | None        | ✅        |
-| `ChatBackground`              | Chat background                                           | `.svg` | *Not applicable*     | None        | ✅        |
-| `PasscodeLogoCustomOnprem`    | Shown when entering passcode, usually same as app icon    | `.png` | 1024x1024            | None        | ✅        |
-| `CustomOnPrem`                | Shown in navigation bars                                  | `.svg` | *Not applicable*     | Any, Dark   | ✅        |
+| Name                          | Description                                                                                                                                                 | Type   | Size                 | Appearances | Mandatory |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | :----: | -------------------- | ----------- | :-------: |
+| `VoipCustom`                  | Shown in iOS call overlay to open to app. [Specification](https://developer.apple.com/documentation/callkit/cxproviderconfiguration/icontemplateimagedata)  | `.svg` | 40x40                | None        | ✅        |
+| `ChatBackground`              | Chat background                                                                                                                                             | `.svg` | *Not applicable*     | None        | ✅        |
+| `PasscodeLogoCustomOnprem`    | Shown when entering passcode, usually same as app icon                                                                                                      | `.png` | 1024x1024            | None        | ✅        |
+| `CustomOnPrem`                | Shown in navigation bars                                                                                                                                    | `.svg` | *Not applicable*     | Any, Dark   | ✅        |
 
 #### App Icon
 Check appearances in the attributes inspector.\

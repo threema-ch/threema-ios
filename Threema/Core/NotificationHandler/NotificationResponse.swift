@@ -356,11 +356,12 @@ final class NotificationResponse {
     /// Update message read.
     /// - Parameter message: Message to set read true
     private func updateMessageAsRead(for message: BaseMessageEntity) async {
-        await businessInjector.entityManager.performSave {
+        let messageObjectID = await businessInjector.entityManager.performSave {
             message.read = NSNumber(booleanLiteral: true)
             message.readDate = Date()
             DDLogVerbose("Message marked as read: \(message.id.hexString)")
+            return message.objectID
         }
-        notificationManager.updateUnreadMessagesCount(baseMessage: message)
+        notificationManager.updateUnreadMessagesCount(baseMessageObjectID: messageObjectID)
     }
 }

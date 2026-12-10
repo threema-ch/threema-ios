@@ -501,14 +501,16 @@ final class GroupMessageProcessorTests: XCTestCase {
                 }
             }
             
-            let group = Group(
-                myIdentityStore: myIdentityStoreMock,
-                userSettings: UserSettingsMock(),
-                pushSettingManager: PushSettingManagerMock(),
-                groupEntity: groupEntity,
-                conversation: conversation,
-                lastSyncRequest: .now
-            )
+            let group = entityManager.performAndWait {
+                Group(
+                    myIdentityStore: myIdentityStoreMock,
+                    userSettings: UserSettingsMock(),
+                    pushSettingManager: PushSettingManagerMock(),
+                    groupEntity: groupEntity,
+                    conversation: conversation,
+                    lastSyncRequest: .now
+                )
+            }
             
             groupManagerMock.getGroupReturns = [group]
 
@@ -570,8 +572,6 @@ final class GroupMessageProcessorTests: XCTestCase {
         let expectedMember02 = "MEMBER02"
         let expectedMember03 = "MEMBER03"
 
-        // Insert and save on the context's queue: this async test runs off the main queue, and the first save
-        // of the group manager would otherwise flush inserts made from another thread.
         databasePreparer.save {
             for member in [expectedMember01, expectedMember02, expectedMember03] {
                 databasePreparer.createContact(identity: member)

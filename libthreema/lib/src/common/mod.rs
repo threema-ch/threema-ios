@@ -36,8 +36,7 @@ pub mod task;
 #[cfg_attr(
     feature = "wasm",
     derive(tsify::Tsify, serde::Deserialize),
-    serde(tag = "platform", rename_all = "kebab-case", rename_all_fields = "camelCase"),
-    tsify(from_wasm_abi)
+    serde(tag = "platform", rename_all = "kebab-case", rename_all_fields = "camelCase")
 )]
 pub enum ClientInfo {
     /// Android.
@@ -874,7 +873,7 @@ impl fmt::Debug for Nonce {
 }
 
 /// A nonce hashed with HMAC-SHA256 using the identity as key.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Name)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Name)]
 #[cfg_attr(test, derive(Debug))]
 pub struct HashedNonce(pub [u8; Self::LENGTH]);
 impl HashedNonce {

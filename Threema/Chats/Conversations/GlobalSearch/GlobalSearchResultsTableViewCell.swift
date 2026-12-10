@@ -4,7 +4,10 @@ import UIKit
 
 /// Cell to show a search results
 final class GlobalSearchResultsTableViewCell: ThemedCodeStackTableViewCell {
-    
+
+    /// Must be set before `message`
+    var settingsStore: (any SettingsStoreProtocol)?
+
     /// Message to show in this cell
     var message: BaseMessageEntity? {
         didSet {
@@ -173,11 +176,11 @@ final class GlobalSearchResultsTableViewCell: ThemedCodeStackTableViewCell {
         dateLabel.text = DateFormatter.relativeMediumDateAndShortTime(for: message.sectionDate)
         markerStarImageView.isHidden = !(message.messageMarkers?.star.boolValue ?? false)
 
-        if let previewableMessage = message as? PreviewableMessage {
+        if let previewableMessage = message as? PreviewableMessage, let settingsStore {
             messagePreviewTextLabel.attributedText = previewableMessage
                 .previewAttributedText(
                     for: PreviewableMessageConfiguration.searchCell,
-                    settingsStore: BusinessInjector.ui.settingsStore
+                    settingsStore: settingsStore
                 )
         }
     }

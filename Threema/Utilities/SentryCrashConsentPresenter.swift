@@ -1,5 +1,5 @@
 import CocoaLumberjackSwift
-import Sentry
+import SentrySwift
 import ThreemaFramework
 import ThreemaMacros
 import UIKit
@@ -29,7 +29,7 @@ final class SentryCrashConsentPresenter {
 
     /// A crash report waiting for the user's decision.
     private struct PendingReport {
-        let event: Sentry.Event
+        let event: SentryHeaders.Event
         let eventID: String
         let decisionHandler: @MainActor (Decision) -> Void
     }
@@ -120,7 +120,7 @@ final class SentryCrashConsentPresenter {
     ///              never called: one answer cannot be delivered to two handlers.
     ///   - decisionHandler: Called at most once, with the user's answer.
     func enqueue(
-        _ event: Sentry.Event,
+        _ event: SentryHeaders.Event,
         eventID: String,
         decisionHandler: @escaping @MainActor (Decision) -> Void
     ) {

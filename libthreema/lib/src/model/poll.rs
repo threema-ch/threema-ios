@@ -135,6 +135,24 @@ impl Poll {
         }
     }
 }
+#[cfg(test)]
+impl Poll {
+    pub(crate) fn test_default() -> Self {
+        Self {
+            id: PollId(1),
+            conversation: ConversationId::Contact(ThreemaId::predefined(*b"TESTTEST")),
+            creator_identity: ThreemaId::predefined(*b"TESTTEST"),
+            created_at: 0,
+            state: protobuf::data_backup::poll::PollState::Open,
+            description: "Alles fürs testing".to_owned(),
+            answer_type: protobuf::data_backup::poll::PollAnswerType::MultipleChoice,
+            announce_type: protobuf::data_backup::poll::PollAnnounceType::CreatorOnly,
+            display_mode: protobuf::data_backup::poll::PollDisplayMode::List,
+            choices: vec![],
+            votes: PollVotes::Votes(HashMap::new()),
+        }
+    }
+}
 
 /// Poll storage interface.
 ///
@@ -182,6 +200,6 @@ pub trait PollProvider {
     ///
     /// This function is considered infallible and should not return an error.
     //-
-    // TODO(LIB-168): Replace with iterator pattern.
+    // TODO(LIB-233): Replace with iterator pattern.
     fn get_many(&self, batch_index: usize) -> Result<Vec<Poll>, ProviderError>;
 }

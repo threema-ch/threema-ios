@@ -5,6 +5,10 @@
 @class BoxedMessage;
 @class ConversationEntity;
 @class ContactEntity;
+@protocol ContactStoreProtocol;
+@protocol MyIdentityStoreProtocol;
+@protocol ServerConnectorProtocol;
+@protocol UserSettingsProtocol;
 
 @interface MessageProcessor : NSObject
 
@@ -12,12 +16,16 @@
 
 /**
  @param messageProcessorDelegate: Progress information of message processing
- @param groupManager: Must be an GroupManager, is NSObject because GroupManager is implemented in Swift (circularity #import not possible)
+ @param groupManager: Must implement GroupManagerProtocolObjc, is NSObject because GroupManager is implemented in Swift (circularity #import not possible)
  @param entityManager: Must be an EntityManager, is NSObject because EntityManager is implemented in Swift (circularity #import not possible)
  @param fsmp: Must be an ForwardSecurityMessageProcessor, is NSObject because ForwardSecurityMessageProcessor is implemented in Swift (circularity #import not possible)
  @param nonceGuard: Must be an id<NonceGuardProtocolObjc>, is NSObject because NonceGuard is implemented in Swift (circularity #import not
+ @param myIdentityStore: Identity of the user
+ @param userSettings: User settings
+ @param contactStore: Contact store to update contacts of incoming messages
+ @param serverConnector: Server connector for blob downloads
 */
-- (instancetype)initWith:(id<MessageProcessorDelegate>)messageProcessorDelegate groupManager:(NSObject *)groupManagerObject entityManager:(NSObject *)entityManagerObject fsmp:(NSObject *)fsmp nonceGuard:(NSObject *)nonceGuardObject;
+- (instancetype)initWith:(id<MessageProcessorDelegate>)messageProcessorDelegate groupManager:(NSObject *)groupManagerObject entityManager:(NSObject *)entityManagerObject fsmp:(NSObject *)fsmp nonceGuard:(NSObject *)nonceGuardObject myIdentityStore:(id<MyIdentityStoreProtocol>)myIdentityStore userSettings:(id<UserSettingsProtocol>)userSettings contactStore:(id<ContactStoreProtocol>)contactStore serverConnector:(id<ServerConnectorProtocol>)serverConnector;
 
 /**
  Process incoming message.

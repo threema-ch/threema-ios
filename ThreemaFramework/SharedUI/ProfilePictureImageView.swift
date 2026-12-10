@@ -4,13 +4,34 @@ import UIKit
 /// Subclass of UIImageView that should be used everywhere we show a profile picture.
 public final class ProfilePictureImageView: UIView {
     
-    public enum Info {
+    public enum Info: Equatable {
         case contact(Contact?)
         case edit(UIImage)
         case distributionList(DistributionList?)
         case group(Group?)
         case me
         case directoryContact(WorkAvailabilityStatus?)
+
+        /// Compares the underlying entities, not the business object instances: a new instance is created on every
+        /// lookup, and the view keeps observing the instance it was given for profile picture changes.
+        public static func == (lhs: Self, rhs: Self) -> Bool {
+            switch (lhs, rhs) {
+            case let (.contact(lhs), .contact(rhs)):
+                lhs?.objectID == rhs?.objectID
+            case let (.edit(lhs), .edit(rhs)):
+                lhs == rhs
+            case let (.distributionList(lhs), .distributionList(rhs)):
+                lhs?.distributionListID == rhs?.distributionListID
+            case let (.group(lhs), .group(rhs)):
+                lhs?.groupIdentity == rhs?.groupIdentity
+            case (.me, .me):
+                true
+            case let (.directoryContact(lhs), .directoryContact(rhs)):
+                lhs == rhs
+            default:
+                false
+            }
+        }
     }
     
     public enum IconConfiguration {

@@ -10,8 +10,8 @@ final class EntityCryptoManager {
 
     // MARK: - Lifecycle
     
-    private init() {
-        // no-op
+    init(remoteSecretManager: RemoteSecretManagerProtocol? = nil) {
+        self.remoteSecretManager = remoteSecretManager
     }
 
     func setRemoteSecretManager(_ value: RemoteSecretManagerProtocol) {

@@ -1,3 +1,5 @@
+import WebRTC
+
 extension RTCIceConnectionState: @retroactive CustomDebugStringConvertible {
     public var debugDescription: String {
         switch self {

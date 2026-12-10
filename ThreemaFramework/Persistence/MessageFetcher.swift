@@ -49,7 +49,7 @@ public final class MessageFetcher: NSObject {
         let fetchRequest = NSFetchRequest<BaseMessageEntity>(entityName: entityName)
         
         fetchRequest.predicate = conversationPredicate
-        fetchRequest.sortDescriptors = sortDescriptors(ascending: orderAscending)
+        fetchRequest.sortDescriptors = BaseMessageEntity.displaySortDescriptors(ascending: orderAscending)
         
         return fetchRequest
     }
@@ -155,7 +155,7 @@ public final class MessageFetcher: NSObject {
     private lazy var dateFetchRequest: NSFetchRequest<NSFetchRequestResult> = {
         let fetchRequest = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
         // Predicate depends on input of `numberOfMessages(after:)`
-        fetchRequest.sortDescriptors = sortDescriptors(ascending: true)
+        fetchRequest.sortDescriptors = BaseMessageEntity.displaySortDescriptors(ascending: true)
         
         return fetchRequest
     }()
@@ -165,7 +165,7 @@ public final class MessageFetcher: NSObject {
     private lazy var unreadMessagesFetchRequest: NSFetchRequest<NSFetchRequestResult> = {
         let fetchRequest = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
         fetchRequest.predicate = conversationUnreadPredicate
-        fetchRequest.sortDescriptors = sortDescriptors(ascending: false)
+        fetchRequest.sortDescriptors = BaseMessageEntity.displaySortDescriptors(ascending: false)
         return fetchRequest
     }()
     
@@ -179,7 +179,7 @@ public final class MessageFetcher: NSObject {
     private lazy var limitedUnreadMessagesFetchRequest: NSFetchRequest<NSFetchRequestResult> = {
         let fetchRequest = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
         fetchRequest.predicate = conversationUnreadPredicate
-        fetchRequest.sortDescriptors = sortDescriptors(ascending: false)
+        fetchRequest.sortDescriptors = BaseMessageEntity.displaySortDescriptors(ascending: false)
         return fetchRequest
     }()
 
@@ -192,7 +192,7 @@ public final class MessageFetcher: NSObject {
         let fetchRequestExcludes = NSFetchRequest<NSFetchRequestResult>(entityName: systemEntityName)
         fetchRequestExcludes.predicate =
             NSCompoundPredicate(andPredicateWithSubpredicates: [conversationPredicate, excludePredicateExcludes])
-        fetchRequestExcludes.sortDescriptors = sortDescriptors(ascending: false)
+        fetchRequestExcludes.sortDescriptors = BaseMessageEntity.displaySortDescriptors(ascending: false)
         return fetchRequestExcludes
     }()
 
@@ -207,7 +207,7 @@ public final class MessageFetcher: NSObject {
         }
         let fetchRequest = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
         fetchRequest.predicate = predicate
-        fetchRequest.sortDescriptors = sortDescriptors(ascending: false)
+        fetchRequest.sortDescriptors = BaseMessageEntity.displaySortDescriptors(ascending: false)
         return fetchRequest
     }
     
@@ -513,19 +513,10 @@ public final class MessageFetcher: NSObject {
 
     // MARK: - Private helper methods
  
-    // We prefer `date` to sort messages according to the date they appear on the device and not
-    // in the order they are send out. `remoteSentDate` is a fallback in case `date` is not around.
-    private func sortDescriptors(ascending: Bool) -> [NSSortDescriptor] {
-        [
-            NSSortDescriptor(keyPath: \BaseMessageEntity.date, ascending: ascending),
-            NSSortDescriptor(keyPath: \BaseMessageEntity.remoteSentDate, ascending: ascending),
-        ]
-    }
-        
     private func newOldMessagesFetchRequest() -> NSFetchRequest<NSFetchRequestResult> {
         let fetchRequest = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
         fetchRequest.predicate = conversationPredicate
-        fetchRequest.sortDescriptors = sortDescriptors(ascending: orderAscending)
+        fetchRequest.sortDescriptors = BaseMessageEntity.displaySortDescriptors(ascending: orderAscending)
         return fetchRequest
     }
 }

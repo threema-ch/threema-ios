@@ -33,15 +33,19 @@ final class BusinessResolver: BusinessResolving {
     private let myIdentityStore: any MyIdentityStoreProtocol
     private let licenseStore: any LicenseStoreProtocol
     private let flavorService: any AppFlavorServiceProtocol
+    private let migrationProgressPresenter: (any MigrationProgressPresenting)?
 
+    /// - Parameter migrationProgressPresenter: Shows the progress of all migrations if set (app launch)
     init(
         myIdentityStore: any MyIdentityStoreProtocol,
         licenseStore: any LicenseStoreProtocol,
-        flavorService: any AppFlavorServiceProtocol
+        flavorService: any AppFlavorServiceProtocol,
+        migrationProgressPresenter: (any MigrationProgressPresenting)? = nil
     ) {
         self.myIdentityStore = myIdentityStore
         self.licenseStore = licenseStore
         self.flavorService = flavorService
+        self.migrationProgressPresenter = migrationProgressPresenter
     }
     
     func resolve(
@@ -57,17 +61,9 @@ final class BusinessResolver: BusinessResolving {
         // TODO: (IOS-6598) Remove as `MyIdentityStore` should not be accessed during app migration
         try syncIdentity(with: keychainManager)
         
-        try await SetupApp.runDatabaseMigrationIfNeeded(
-            remoteSecretManager: remoteSecretManager
-        )
-        
-        let businessInjector = BusinessInjector(
-            remoteSecretManager: remoteSecretManager
-        )
-
-        // TODO: (IOS-6598) Remove dependency on business injector
-        try await SetupApp.runAppMigrationIfNeeded(
-            businessInjector: businessInjector
+        let businessInjector = try await SetupApp.runMigrationsIfNeeded(
+            remoteSecretManager: remoteSecretManager,
+            progressPresenter: migrationProgressPresenter
         )
         
         // To ensure we're in the right state we also sync the identity one more time

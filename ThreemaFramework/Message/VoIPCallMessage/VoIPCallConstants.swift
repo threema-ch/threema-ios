@@ -19,6 +19,4 @@ final class VoIPCallConstants: NSObject {
     static let JSON_ICE_CANDIDATE_CANDIDATES = "candidates"
     
     static let callIDKey = "callId"
-    
-    static let callDurationKey = "duration"
 }

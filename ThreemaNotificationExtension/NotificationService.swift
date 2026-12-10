@@ -467,33 +467,62 @@ final class NotificationService: UNNotificationServiceExtension {
                 NotificationService.didJustReportCall = reportedCall
             }
 
+            // Left as soon as the call is reported, see `reportVoIPCall`: linked devices only get the offer once
+            // the app took over the connection and reflected it
+            guard !NotificationService.didJustReportCall else {
+                return
+            }
+
             DispatchQueue.main.async {
                 NotificationService.stopProcessingTimer?.invalidate()
                 NotificationService.stopProcessingTimer = Timer.scheduledTimer(
                     withTimeInterval: 2, // Gives a little time to remove notification from notification center
                     repeats: false,
                     block: { _ in
-                        if NotificationService.didJustReportCall {
-                            DDLogNotice("[Push] didJustReportCall timer will start")
-                            Timer.scheduledTimer(
-                                withTimeInterval: 5,
-                                repeats: false,
-                                block: { _ in
-                                    DDLogNotice("[Push] Reset didJustReportCall")
-                                    NotificationService.didJustReportCall = false
-                                }
-                            )
-                        }
-
-                        DDLogNotice("[Push] Leave Processing Group")
-                        NotificationService.stopProcessingGroup?.leave()
-                        NotificationService.stopProcessingGroup = nil
-                        NotificationService.isRunning = false
-                        DDLogNotice("[Push] isRunning set to false from exit.")
+                        NotificationService.leaveProcessingGroup()
                     }
                 )
             }
         }
+    }
+
+    /// A task cut off by leaving (disconnect), e.g. while waiting for a reflect ack, may never finish and then blocks
+    /// the task queue of a reused extension process for every later push. Must be called on the main thread.
+    private static func leaveProcessingGroupWhenNoTaskIsExecuting(giveUpAt deadline: Date) {
+        let isExecuting = TaskManager.isExecuting()
+        guard isExecuting, Date.now < deadline else {
+            if isExecuting {
+                DDLogWarn("[Push] Leave Processing Group while a task is still executing")
+            }
+            stopProcessingTimer?.invalidate()
+            leaveProcessingGroup()
+            return
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(50)) {
+            leaveProcessingGroupWhenNoTaskIsExecuting(giveUpAt: deadline)
+        }
+    }
+
+    /// Must be called on the main thread
+    private static func leaveProcessingGroup() {
+        if didJustReportCall {
+            DDLogNotice("[Push] didJustReportCall timer will start")
+            Timer.scheduledTimer(
+                withTimeInterval: 5,
+                repeats: false,
+                block: { _ in
+                    DDLogNotice("[Push] Reset didJustReportCall")
+                    didJustReportCall = false
+                }
+            )
+        }
+
+        DDLogNotice("[Push] Leave Processing Group")
+        stopProcessingGroup?.leave()
+        stopProcessingGroup = nil
+        isRunning = false
+        DDLogNotice("[Push] isRunning set to false from exit.")
     }
 
     private func addInvalidLicenseKeyNotification(
@@ -572,6 +601,14 @@ final class NotificationService: UNNotificationServiceExtension {
             }
             else {
                 DDLogNotice("[Push] Incoming VoIP Push Payload reported")
+            }
+
+            CallTracker.shared.waitUntilIdle {
+                DispatchQueue.main.async {
+                    NotificationService.leaveProcessingGroupWhenNoTaskIsExecuting(
+                        giveUpAt: Date.now.addingTimeInterval(2)
+                    )
+                }
             }
         }
     }
@@ -689,14 +726,9 @@ final class NotificationService: UNNotificationServiceExtension {
     }
 
     private func updateNotificationContent(
-        for message: VoIPCallHangupMessage,
+        forMissedCallFrom contactIdentity: String,
         businessInjector: BusinessInjectorProtocol
     ) {
-        guard let contactIdentity = message.contactIdentity else {
-            DDLogError("Cannot update local notification without contact identity")
-            return
-        }
-
         let contact = businessInjector.entityManager.entityFetcher.contactEntity(for: contactIdentity)
         let notificationType = businessInjector.settingsStore.notificationType
         let content = UNMutableNotificationContent()
@@ -902,12 +934,14 @@ extension NotificationService: MessageProcessorDelegate {
     func chatQueueDry() {
         DDLogNotice("[Push] Message processor chat queue is dry")
         isChatQueueDry = true
+        CallTracker.shared.chatQueueDry()
         exitIfAllTasksProcessed()
     }
     
     func reflectionQueueDry() {
         DDLogNotice("[Push] Message processor reflection queue is dry")
         isReflectionQueueDry = true
+        CallTracker.shared.reflectionQueueDry()
         exitIfAllTasksProcessed()
     }
     
@@ -924,22 +958,48 @@ extension NotificationService: MessageProcessorDelegate {
             return
         }
 
+        // `identity` is only a fallback: for reflected outgoing hangup and ringing it is our own, the peer is in the
+        // message
+        let callTracker = CallTracker.shared
+        callTracker.delegate = self
+        if let callMessage = message as? VoIPCallMessageProtocol {
+            callTracker.record(
+                callMessage,
+                origin: CallRecord.Origin(inbound: callMessage),
+                fallbackContactIdentity: identity
+            )
+        }
+
+        // The extension may end once the message is completed, so wait until the tracker saved it
+        let completeAfterTracking: ((any MessageProcessorDelegate)?) -> Void = { delegate in
+            callTracker.waitUntilIdle {
+                onCompletion(delegate)
+            }
+        }
+
         switch message {
         case is VoIPCallOfferMessage:
             let offerMessage = message as! VoIPCallOfferMessage
-            
+
+            // A call placed by a linked device must not ring here
+            guard !offerMessage.isOutgoing else {
+                DDLogNotice("[Push] [cid=\(offerMessage.callID)]: Ignoring call offer of a linked device")
+                completeAfterTracking(self)
+                return
+            }
+
             guard backgroundBusinessInjector.userSettings.enableThreemaCall else {
                 offerMessage.contactIdentity = identity
                 rejectCall(offer: offerMessage)
                 // Discard message
-                onCompletion(self)
+                completeAfterTracking(self)
                 return
             }
             guard backgroundBusinessInjector.pushSettingManager.canMasterDndSendPush() else {
                 offerMessage.contactIdentity = identity
                 rejectCall(offer: offerMessage, rejectReason: .reject)
                 // Discard message
-                onCompletion(self)
+                completeAfterTracking(self)
                 return
             }
             
@@ -960,7 +1020,7 @@ extension NotificationService: MessageProcessorDelegate {
                             .entityManager
                     )
 
-                onCompletion(self) // Discard message
+                completeAfterTracking(self) // Discard message
                 return
             }
             
@@ -997,55 +1057,38 @@ extension NotificationService: MessageProcessorDelegate {
                 message: message as! VoIPCallOfferMessage,
                 from: identity,
                 businessInjector: backgroundBusinessInjector,
-                onCompletion: onCompletion,
+                onCompletion: completeAfterTracking,
                 onError: onError
             )
             
-        case let message as VoIPCallHangupMessage:
-            // The suspended app is ringing for this call: wake it, it ends the call and records the missed call
-            if let identity = message.contactIdentity,
-               RingingCallRecord.isRinging(message.callID),
-               ThreemaEnvironment.supportsCallKit() {
-                let displayName = backgroundBusinessInjector.entityManager.entityFetcher.contactEntity(for: identity)?
-                    .displayName ?? identity
+        case let hangup as VoIPCallHangupMessage:
+            // The system message is written by `CallTracker`, see `callTracker(didSave:)`
+            if RingingCallRecord.isRinging(hangup.callID) {
+                // The app released its connection while ringing and only learns about the hangup from us
+                let contactIdentity = hangup.contactIdentity ?? identity
+                var payload = [
+                    Constants.notificationExtensionHangup: contactIdentity,
+                    Constants.notificationExtensionCallID: String(hangup.callID.callID),
+                ]
+                payload[Constants.notificationExtensionCallerName] = backgroundBusinessInjector.entityManager
+                    .entityFetcher.contactEntity(for: contactIdentity)?.displayName
+                reportRingingCallHangup(for: payload)
+            }
+            completeAfterTracking(self)
 
-                reportRingingCallHangup(for: [
-                    Constants.notificationExtensionHangup: identity,
-                    Constants.notificationExtensionCallerName: displayName,
-                    Constants.notificationExtensionCallID: String(message.callID.callID),
-                ])
-
-                onCompletion(self)
+        default:
+            // Once a call is reported the app processes its messages: not acked here, the app gets them after the
+            // offer, and linked devices don't get them reflected before the offer
+            guard !NotificationService.didJustReportCall else {
+                callTracker.waitUntilIdle {
+                    onError(ThreemaProtocolError.doNotProcessOfferMessageInNotificationExtension, self)
+                }
                 return
             }
 
-            CallSystemMessageHelper
-                .maybeAddMissedCallNotificationToConversation(
-                    with: message,
-                    on: backgroundBusinessInjector
-                ) { _, systemMessage in
-                    if let systemMessage {
-                        guard let backgroundBusinessInjector = self.backgroundBusinessInjector else {
-                            onError(AppLaunchManager.AppLaunchError.businessInjectorNotReady, self)
-                            return
-                        }
-
-                        backgroundBusinessInjector.entityManager.performAndWait {
-                            self.persistenceManager?.dirtyObjectManager.markAsDirty(objectID: systemMessage.objectID) {
-                                AppGroup.notifySyncNeeded()
-                            }
-                        }
-
-                        self.updateNotificationContent(for: message, businessInjector: backgroundBusinessInjector)
-                    }
-                    
-                    onCompletion(self)
-                }
-
-        default:
             DDLogError("Message couldn't be processed as VoIP call.")
             // Discard message
-            onCompletion(self)
+            completeAfterTracking(self)
         }
     }
     
@@ -1085,36 +1128,6 @@ extension NotificationService: MessageProcessorDelegate {
             answer.contactIdentity = offer.contactIdentity
             voIPCallSender.sendVoIPCall(answer: answer)
         }
-
-        guard let contactIdentity = offer.contactIdentity else {
-            DDLogError("Cannot reject call offer as it does not have an identity")
-            return
-        }
-        
-        CallSystemMessageHelper.addRejectedMessageToConversation(
-            contactIdentity: contactIdentity,
-            reason: .callMissed,
-            on: backgroundBusinessInjector
-        ) { conversation, systemMessage in
-            guard let backgroundBusinessInjector = self.backgroundBusinessInjector else {
-                DDLogError("BusinessInjector is not ready")
-                return
-            }
-
-            backgroundBusinessInjector.entityManager.performAndWait {
-                self.persistenceManager?.dirtyObjectManager.markAsDirty(objectID: systemMessage.objectID) {
-                    AppGroup.notifySyncNeeded()
-                }
-            }
-
-            backgroundBusinessInjector.unreadMessages
-                .totalCount(doCalcUnreadMessagesCountOf: [conversation])
-
-            // Add conversation as change to recalculate unread messages
-            self.conversationsChangedQueue.async {
-                self.conversationsChanged?.insert(conversation.objectID)
-            }
-        }
     }
 }
 
@@ -1133,6 +1146,46 @@ extension NotificationService: ConnectionStateDelegate {
             }
 
             exitIfAllTasksProcessed(force: true)
+        }
+    }
+}
+
+// MARK: - CallTrackerDelegate
+
+extension NotificationService: CallTrackerDelegate {
+    func callTracker(didSave savedMessage: CallTracker.SavedSystemMessage) {
+        guard let backgroundBusinessInjector else {
+            DDLogError("[Push] [cid=\(savedMessage.callID)]: Call system message saved, BusinessInjector not ready")
+            return
+        }
+
+        let conversation = backgroundBusinessInjector.entityManager.performAndWait {
+            self.persistenceManager?.dirtyObjectManager.markAsDirty(objectID: savedMessage.systemMessageObjectID) {
+                AppGroup.notifySyncNeeded()
+            }
+
+            return backgroundBusinessInjector.entityManager.entityFetcher
+                .existingObject(with: savedMessage.conversationObjectID) as? ConversationEntity
+        }
+
+        // The app still rings for this call, it ends it and shows the missed call notification itself
+        let isMissedCallShownByApp = RingingCallRecord.isRinging(VoIPCallID(callID: savedMessage.callID))
+
+        if savedMessage.isUnread {
+            if let conversation {
+                backgroundBusinessInjector.unreadMessages.totalCount(doCalcUnreadMessagesCountOf: [conversation])
+            }
+            if !isMissedCallShownByApp {
+                updateNotificationContent(
+                    forMissedCallFrom: savedMessage.contactIdentity,
+                    businessInjector: backgroundBusinessInjector
+                )
+            }
+        }
+
+        // Add conversation as change to recalculate unread messages
+        conversationsChangedQueue.async {
+            self.conversationsChanged?.insert(savedMessage.conversationObjectID)
         }
     }
 }

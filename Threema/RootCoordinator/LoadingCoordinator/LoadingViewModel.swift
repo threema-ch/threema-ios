@@ -18,6 +18,9 @@ final class LoadingViewModel {
         
         /// Loading with optional progress message
         case loading(message: String?)
+
+        /// Migrations are running, `completedSteps` of `totalSteps` are done
+        case migrating(completedSteps: Int, totalSteps: Int)
         
         /// Error occurred, may allow retry
         case error(Error)
@@ -31,6 +34,8 @@ final class LoadingViewModel {
                 true
             case let (.loading(lhsMsg), .loading(rhsMsg)):
                 lhsMsg == rhsMsg
+            case let (.migrating(lhsCompleted, lhsTotal), .migrating(rhsCompleted, rhsTotal)):
+                lhsCompleted == rhsCompleted && lhsTotal == rhsTotal
             case let (.error(lhsErr), .error(rhsErr)):
                 lhsErr == rhsErr
             default:
@@ -82,6 +87,10 @@ final class LoadingViewModel {
         state = .loading(message: message)
     }
     
+    func setMigrating(completedSteps: Int, totalSteps: Int) {
+        state = .migrating(completedSteps: completedSteps, totalSteps: totalSteps)
+    }
+
     func setError(
         title: String? = nil,
         message: String,
@@ -102,7 +111,7 @@ extension LoadingViewModel {
     
     var isLoading: Bool {
         switch state {
-        case .initializing, .loading:
+        case .initializing, .loading, .migrating:
             true
         case .error, .locked:
             false

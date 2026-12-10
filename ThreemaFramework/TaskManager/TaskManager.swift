@@ -191,6 +191,10 @@ public final class TaskManager: NSObject, TaskManagerProtocol {
         TaskManager.taskQueue?.list.isEmpty ?? true
     }
 
+    public static func isExecuting() -> Bool {
+        TaskManager.taskQueue?.isExecuting ?? false
+    }
+
     /// Get notification name for particular reflecting/acking of a message.
     ///
     /// - Returns: kNotificationMediatorMessageAck + hex string of reflect ID

@@ -148,9 +148,9 @@ struct PrivacySettingsView: View {
                     )
                     .environmentObject(settingsVM)
                 } label: {
-                    SettingsListItemView(
-                        cellTitle: #localize("settings_privacy_read_receipts"),
-                        accessoryText: readReceipts.localizedDescription
+                    LabeledContent(
+                        #localize("settings_privacy_read_receipts"),
+                        value: readReceipts.localizedDescription
                     )
                 }
                     
@@ -161,9 +161,9 @@ struct PrivacySettingsView: View {
                     )
                     .environmentObject(settingsVM)
                 } label: {
-                    SettingsListItemView(
-                        cellTitle: #localize("settings_privacy_typing_indicator"),
-                        accessoryText: typingIndicators.localizedDescription
+                    LabeledContent(
+                        #localize("settings_privacy_typing_indicator"),
+                        value: typingIndicators.localizedDescription
                     )
                 }
                                     

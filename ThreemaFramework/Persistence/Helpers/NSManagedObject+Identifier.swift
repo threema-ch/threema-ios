@@ -10,4 +10,12 @@ extension NSManagedObjectContext {
         
         return identifier.contains("Encrypted")
     }
+
+    func fieldName(contactEntity field: ContactEntity.Field) -> String {
+        ContactEntity.Field.name(for: field, encrypted: self.usesAdditionallyEncryptedModel)
+    }
+
+    func fieldName(groupEntity field: GroupEntity.Field) -> String {
+        GroupEntity.Field.name(for: field)
+    }
 }

@@ -15,7 +15,8 @@ final class WCSessionManager: NSObject {
     private(set) var running = [Data]()
     private var runningSessionsQueue = DispatchQueue(label: "ch.threema.runningSessionsQueue", attributes: [])
     private var observerAlreadySet = false
-    
+    @MainActor private var idleTimerClaim: IdleTimerClaim?
+
     override private init() {
         self.businessInjector = BusinessInjector.ui
         super.init()
@@ -103,11 +104,20 @@ extension WCSessionManager {
             observerAlreadySet = true
             NavigationBarPromptHandler.isWebActive = true
         }
-        DispatchQueue.main.async {
-            UIApplication.shared.isIdleTimerDisabled = true
+        Task { @MainActor in
+            claimIdleTimerIfNeeded()
         }
     }
-    
+
+    @MainActor
+    private func claimIdleTimerIfNeeded() {
+        guard idleTimerClaim == nil else {
+            return
+        }
+
+        idleTimerClaim = IdleTimerManager.shared.claim(for: "Threema Web")
+    }
+
     @MainActor
     private func removeObservers() {
         UIDevice.current.isBatteryMonitoringEnabled = false
@@ -116,24 +126,9 @@ extension WCSessionManager {
         observerAlreadySet = false
         NavigationBarPromptHandler.isWebActive = false
 
-        guard
-            NavigationBarPromptHandler.isCallActiveInBackground
-            || VoIPCallStateManager.shared.currentCallState() == .idle,
-            !NavigationBarPromptHandler.isGroupCallActive
-        else {
-            return
-        }
-
-        Task { @MainActor in
-            guard let curChatVc = SharedAppProvider.appCoordinator?.visibleChatViewController else {
-                UIApplication.shared.isIdleTimerDisabled = false
-                return
-            }
-
-            if !curChatVc.isRecording(),
-               !curChatVc.isPlayingAudioMessage() {
-                UIApplication.shared.isIdleTimerDisabled = false
-            }
+        if let idleTimerClaim {
+            IdleTimerManager.shared.release(idleTimerClaim)
+            self.idleTimerClaim = nil
         }
     }
     

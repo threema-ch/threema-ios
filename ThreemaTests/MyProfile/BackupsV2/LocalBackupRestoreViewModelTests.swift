@@ -142,6 +142,49 @@ struct LocalBackupRestoreViewModelTests {
         #expect(sut.restoreItems.map(\.state) == Array(repeating: .failed, count: stepTitles.count))
     }
 
+    @Test func `A restore that fails before storing data can be retried`() async {
+        let sut = makeSUT(reporting: [], thenThrowing: TestError.restoreFailed)
+
+        await sut.runRestore()
+
+        #expect(sut.state == .failed)
+        #expect(!sut.isRestartRequired)
+        #expect(
+            sut.headerSubtitle ==
+                "We couldn’t restore your backup. This may be due to a corrupted file, incorrect key, or insufficient storage space."
+        )
+    }
+
+    @Test func `A restore that fails after storing data requires a restart`() async {
+        let sut = makeSUT(
+            reporting: [DataRestoreProgress.mock(phase: .polls)],
+            thenThrowing: LocalBackupRestoreViewModel.RestartRequiredError(underlyingError: TestError.restoreFailed)
+        )
+
+        await sut.runRestore()
+
+        #expect(sut.state == .failed)
+        #expect(sut.isRestartRequired)
+        #expect(sut.closeAppButtonTitle == "Close App")
+        #expect(
+            sut.headerSubtitle ==
+                "Your backup could only be partially restored. Close the app and open it again to remove the restored data, then start the restore again."
+        )
+        #expect(sut.restoreItems.map(\.state) == [.done, .failed, .failed, .failed])
+    }
+
+    @Test func `Tapping close app calls its handler`() {
+        let counter = CallCounter()
+        let sut = LocalBackupRestoreViewModel(state: .failed)
+        sut.onCloseAppButtonTapped = {
+            counter.count += 1
+        }
+
+        sut.closeAppButtonTapped()
+
+        #expect(counter.count == 1)
+    }
+
     @Test func `A cancelled restore is not reported as complete`() async {
         // Never finishes on its own, so the run can only end by being cancelled.
         let sut = makeSUT(reporting: [], stalling: true)
@@ -156,7 +199,10 @@ struct LocalBackupRestoreViewModelTests {
 
     @Test func `Calling startRestore twice starts only one restore`() async {
         let counter = CallCounter()
-        let sut = LocalBackupRestoreViewModel(state: .inProgress) { _ in
+        let sut = LocalBackupRestoreViewModel(
+            state: .inProgress,
+            foregroundGuard: DataBackupForegroundGuardMock()
+        ) { _ in
             counter.count += 1
         }
 
@@ -167,6 +213,69 @@ struct LocalBackupRestoreViewModelTests {
         await waitUntil { sut.state == .complete }
 
         #expect(counter.count == 1)
+    }
+
+    // MARK: - Leaving the app
+
+    @Test func `A started restore runs while the app is kept in the foreground`() async {
+        let foregroundGuard = DataBackupForegroundGuardMock()
+        let sut = LocalBackupRestoreViewModel(state: .inProgress, foregroundGuard: foregroundGuard)
+
+        sut.startRestore()
+
+        await waitUntil { sut.state == .complete }
+
+        #expect(foregroundGuard.performCallCount == 1)
+        #expect(!sut.isAbortedInBackground)
+    }
+
+    @Test func `A restore aborted in the background before it stored data can be tried again`() async {
+        let sut = LocalBackupRestoreViewModel(
+            state: .inProgress,
+            foregroundGuard: DataBackupForegroundGuardMock(abortsInBackground: true)
+        ) { _ in
+            // Never finishes on its own, so the restore can only end by being cancelled.
+            try await Task.sleep(for: .seconds(60 * 60))
+        }
+
+        sut.startRestore()
+
+        await waitUntil { sut.state == .failed }
+
+        #expect(sut.isAbortedInBackground)
+        #expect(!sut.isRestartRequired)
+        #expect(sut.headerTitle == "Restoring Failed")
+        #expect(
+            sut.headerSubtitle ==
+                "The restore was stopped because the app was in the background for too long. Try again and keep the app open until the restore is complete."
+        )
+        #expect(sut.restoreError?.title == "Restore failed")
+    }
+
+    @Test func `A restore aborted in the background after it stored data requires a restart`() async {
+        let sut = LocalBackupRestoreViewModel(
+            state: .inProgress,
+            foregroundGuard: DataBackupForegroundGuardMock(abortsInBackground: true)
+        ) { _ in
+            // Like the onboarding coordinator, which reports a restore that stored data as one that requires a restart.
+            do {
+                try await Task.sleep(for: .seconds(60 * 60))
+            }
+            catch {
+                throw LocalBackupRestoreViewModel.RestartRequiredError(underlyingError: error)
+            }
+        }
+
+        sut.startRestore()
+
+        await waitUntil { sut.isAbortedInBackground }
+
+        #expect(sut.state == .failed)
+        #expect(sut.isRestartRequired)
+        #expect(
+            sut.headerSubtitle ==
+                "The restore was stopped because the app was in the background for too long, so your backup could only be partially restored. Close the app and open it again to remove the restored data, then start the restore again and keep the app open until it is complete."
+        )
     }
 
     // MARK: - Private methods

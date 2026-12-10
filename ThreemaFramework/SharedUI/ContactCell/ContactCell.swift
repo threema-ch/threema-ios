@@ -67,6 +67,8 @@ public final class ContactCell: ThemedCodeTableViewCell, Reusable {
     private var anyCancellables: Set<AnyCancellable> = []
     private var contact: Contact?
     private var profilePictureSizeConstraint: NSLayoutConstraint!
+    private var showsOtherThreemaTypeIcon = false
+    private var isAccessibilityLayoutApplied: Bool?
 
     private lazy var configuration = CellConfiguration(size: size)
     private lazy var entityFetcher = entityManager.entityFetcher
@@ -86,6 +88,13 @@ public final class ContactCell: ThemedCodeTableViewCell, Reusable {
         let icon = OtherThreemaTypeImageView()
 
         icon.translatesAutoresizingMaskIntoConstraints = false
+        icon.isHidden = true
+
+        // Below `.required` so it doesn't conflict with the stack view's width constraint for hidden arranged
+        // subviews
+        let widthConstraint = icon.widthAnchor.constraint(equalToConstant: 20)
+        widthConstraint.priority = .required - 1
+        widthConstraint.isActive = true
 
         return icon
     }()
@@ -138,8 +147,8 @@ public final class ContactCell: ThemedCodeTableViewCell, Reusable {
     }()
     
     private lazy var firstLineStack: UIStackView = {
-        let stackView = UIStackView(arrangedSubviews: [nameLabel, verificationLevelImageView])
-        
+        let stackView = UIStackView(arrangedSubviews: [nameLabel, badgeStack])
+
         stackView.axis = .horizontal
         stackView.alignment = .center
         stackView.spacing = 8
@@ -147,14 +156,15 @@ public final class ContactCell: ThemedCodeTableViewCell, Reusable {
 
         return stackView
     }()
-    
-    private lazy var accessibilityContentSizeStack: UIStackView = {
+
+    /// The other Threema type icon is only visible for accessibility content size categories
+    private lazy var badgeStack: UIStackView = {
         let stackView = UIStackView(arrangedSubviews: [verificationLevelImageView, otherThreemaTypeIcon])
-        
+
         stackView.spacing = 8
         stackView.axis = .horizontal
         stackView.alignment = .center
-        
+
         return stackView
     }()
     
@@ -201,6 +211,10 @@ public final class ContactCell: ThemedCodeTableViewCell, Reusable {
         ) {
             anyCancellables.insert(cancellable)
         }
+
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: ContactCell, _) in
+            self.updateContentForPreferredContentSizeCategory()
+        }
     }
 
     override public func configureCell() {
@@ -232,7 +246,7 @@ public final class ContactCell: ThemedCodeTableViewCell, Reusable {
     override public var accessibilityValue: String? {
         get {
             var otherThreemaTypeIconAccessibilityLabel: String?
-            if !otherThreemaTypeIcon.isHidden {
+            if showsOtherThreemaTypeIcon {
                 otherThreemaTypeIconAccessibilityLabel = otherThreemaTypeIcon.accessibilityLabel
             }
 
@@ -254,8 +268,10 @@ public final class ContactCell: ThemedCodeTableViewCell, Reusable {
     private func configureMeCell() {
         let profile = ProfileStore().profile
 
+        // A reused cell would otherwise show the verification level of its previous contact
+        contact = nil
         profilePictureView.info = .me
-        otherThreemaTypeIcon.isHidden = true
+        showsOtherThreemaTypeIcon = false
         nameLabel.text = #localize("me")
         nameLabel.textColor = .label
         verificationLevelImageView.image = nil
@@ -371,13 +387,12 @@ public final class ContactCell: ThemedCodeTableViewCell, Reusable {
             if let contactEntity = self.entityFetcher.contactEntity(for: contact.identity.rawValue) {
                 self.profilePictureView.info = .contact(contact)
                 self.configureNameLabel(for: contactEntity)
-                self.otherThreemaTypeIcon.isHidden = !contactEntity.showOtherThreemaTypeIcon
+                self.showsOtherThreemaTypeIcon = contactEntity.showOtherThreemaTypeIcon
             }
             else {
                 DDLogError(
                     "Can't find contact entity to set the profile picture, type icon and name. It will show 'me' as contact name"
                 )
-                self.otherThreemaTypeIcon.isHidden = true
                 self.configureMeCell()
             }
         }
@@ -386,6 +401,7 @@ public final class ContactCell: ThemedCodeTableViewCell, Reusable {
         
         var nickname = ""
         if let publicNickname = contact.publicNickname,
+           !publicNickname.isEmpty,
            publicNickname != contact.identity.rawValue {
             nickname = "~\(publicNickname)"
         }
@@ -429,10 +445,11 @@ public final class ContactCell: ThemedCodeTableViewCell, Reusable {
     }
     
     private func configureUnknownContactCell() {
-        
+        // A reused cell would otherwise show the verification level of its previous contact
+        contact = nil
         profilePictureView.info = .contact(nil)
-        
-        otherThreemaTypeIcon.isHidden = true
+
+        showsOtherThreemaTypeIcon = false
         
         nameLabel.text = #localize("(unknown)")
         
@@ -478,20 +495,16 @@ public final class ContactCell: ThemedCodeTableViewCell, Reusable {
     }
 
     private func updateContentForPreferredContentSizeCategory() {
-        if traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
-            nameLabel.numberOfLines = 3
-            profilePictureView.isHidden = true
+        let isAccessibilityCategory = traitCollection.preferredContentSizeCategory.isAccessibilityCategory
 
-            firstLineStack.axis = .vertical
-            firstLineStack.alignment = .leading
-            firstLineStack.removeArrangedSubview(verificationLevelImageView)
-            firstLineStack.addArrangedSubview(accessibilityContentSizeStack)
+        if isAccessibilityLayoutApplied != isAccessibilityCategory {
+            isAccessibilityLayoutApplied = isAccessibilityCategory
+            applyLayout(isAccessibilityCategory: isAccessibilityCategory)
+        }
 
-            secondLineStack.axis = .vertical
-            secondLineStack.alignment = .leading
+        otherThreemaTypeIcon.isHidden = !(isAccessibilityCategory && showsOtherThreemaTypeIcon)
 
-            otherThreemaTypeIcon.widthAnchor.constraint(equalToConstant: 20).isActive = true
-
+        if isAccessibilityCategory {
             contact.map { verificationLevelImageView.image = $0.verificationLevelImage }
 
             separatorInset = UIEdgeInsets(
@@ -502,24 +515,32 @@ public final class ContactCell: ThemedCodeTableViewCell, Reusable {
             )
         }
         else {
+            contact.map { verificationLevelImageView.image = $0.verificationLevelImageSmall }
+
+            separatorInset = .zero
+        }
+    }
+
+    private func applyLayout(isAccessibilityCategory: Bool) {
+        if isAccessibilityCategory {
+            nameLabel.numberOfLines = 3
+            profilePictureView.isHidden = true
+
+            firstLineStack.axis = .vertical
+            firstLineStack.alignment = .leading
+
+            secondLineStack.axis = .vertical
+            secondLineStack.alignment = .leading
+        }
+        else {
             nameLabel.numberOfLines = 1
             profilePictureView.isHidden = false
 
             firstLineStack.axis = .horizontal
             firstLineStack.alignment = .center
-            firstLineStack.removeArrangedSubview(accessibilityContentSizeStack)
-            firstLineStack.addArrangedSubview(verificationLevelImageView)
 
             secondLineStack.axis = .horizontal
             secondLineStack.alignment = .firstBaseline
-
-            for constraint in otherThreemaTypeIcon.constraints where constraint.firstAttribute == .width {
-                constraint.isActive = false
-            }
-
-            contact.map { verificationLevelImageView.image = $0.verificationLevelImageSmall }
-
-            separatorInset = .zero
         }
     }
 }

@@ -9,7 +9,7 @@ import ThreemaMacros
 /// Full screen pager of the media browser, a horizontally paging collection view with one page per media item
 final class MediaBrowserPageViewController: UIViewController,
     UICollectionViewDelegate,
-    MediaBrowserMediaManagerDelegate {
+    MediaBrowserItemManagerDelegate {
 
     private enum Configuration {
         static let animationDuration: TimeInterval = 0.25
@@ -22,8 +22,10 @@ final class MediaBrowserPageViewController: UIViewController,
 
     // MARK: - Private properties
 
-    private let mediaManager: MediaBrowserMediaManager
+    private let mediaManager: MediaBrowserItemManager
     private let onClose: () -> Void
+    /// Checked on use, the MDM policy can change while the browser is open
+    private let isShareMediaDisabled: () -> Bool
 
     /// Item of the current page, also before the pager is laid out
     var shownObjectID: NSManagedObjectID? {
@@ -63,7 +65,7 @@ final class MediaBrowserPageViewController: UIViewController,
     private var overlaysHidden = false
 
     // Video playback, like in the chat
-    private let audioSessionManager: any AudioSessionManagerProtocol = BusinessInjector.ui.audioSessionManager
+    private let audioSessionManager: any AudioSessionManagerProtocol = BusinessInjector.sharedAudioSessionManager
     private var audioSessionClaim: AudioSessionClaim?
     private var playedVideoURL: URL?
     private var isVideoPictureInPicture = false
@@ -113,7 +115,7 @@ final class MediaBrowserPageViewController: UIViewController,
 
         let cell: MediaBrowserPageCollectionViewCell = collectionView.dequeueCell(for: indexPath)
 
-        if let message = mediaManager.fileMessageProvider(for: objectID) {
+        if let message = mediaManager.message(for: objectID, as: FileMessageProvider.self) {
             cell.configure(identifier: objectID.uriRepresentation(), message: message)
         }
         cell.onTap = { [weak self] in
@@ -230,13 +232,16 @@ final class MediaBrowserPageViewController: UIViewController,
 
     /// - Parameters:
     ///   - onClose: Called to close the whole media browser
+    ///   - isShareMediaDisabled: Whether MDM disables sharing media, previews pass a value as they cannot set up MDM
     init(
-        mediaManager: MediaBrowserMediaManager,
+        mediaManager: MediaBrowserItemManager,
         objectID: NSManagedObjectID,
-        onClose: @escaping () -> Void
+        onClose: @escaping () -> Void,
+        isShareMediaDisabled: @escaping () -> Bool = { MDMSetup().disableShareMedia() }
     ) {
         self.mediaManager = mediaManager
         self.onClose = onClose
+        self.isShareMediaDisabled = isShareMediaDisabled
         self.pendingObjectID = objectID
 
         super.init(nibName: nil, bundle: nil)
@@ -335,7 +340,7 @@ final class MediaBrowserPageViewController: UIViewController,
             toolbar.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
         ])
 
-        let items: [UIBarButtonItem] = MDMSetup().disableShareMedia()
+        let items: [UIBarButtonItem] = isShareMediaDisabled()
             ? [spacer, deleteButton]
             : [shareButton, spacer, deleteButton]
         toolbar.setItems(items, animated: false)
@@ -361,7 +366,7 @@ final class MediaBrowserPageViewController: UIViewController,
     /// Only downloaded data can be shared
     private func updateShareButton() {
         shareButton.isEnabled = currentObjectID
-            .flatMap { mediaManager.fileMessageProvider(for: $0)?.isDataAvailable } ?? false
+            .flatMap { mediaManager.message(for: $0, as: FileMessageProvider.self)?.isDataAvailable } ?? false
     }
 
     private func updateInfo() {
@@ -381,7 +386,7 @@ final class MediaBrowserPageViewController: UIViewController,
     }
 
     private func info(for objectID: NSManagedObjectID) -> MediaBrowserPageInfoView.Info? {
-        guard let message = mediaManager.thumbnailDisplayMessage(for: objectID) else {
+        guard let message = mediaManager.message(for: objectID, as: ThumbnailDisplayMessage.self) else {
             return nil
         }
 
@@ -447,7 +452,8 @@ final class MediaBrowserPageViewController: UIViewController,
 
     /// Not while only the thumbnail of downloadable data is shown, deleted or missing data shows its thumbnail instead
     private var canShowCurrentPageOnFullScreen: Bool {
-        guard let currentObjectID, let message = mediaManager.fileMessageProvider(for: currentObjectID) else {
+        guard let currentObjectID,
+              let message = mediaManager.message(for: currentObjectID, as: FileMessageProvider.self) else {
             return false
         }
 
@@ -535,7 +541,7 @@ final class MediaBrowserPageViewController: UIViewController,
     }
 
     @objc private func didTapShare() {
-        guard !MDMSetup().disableShareMedia() else {
+        guard !isShareMediaDisabled() else {
             return
         }
 
@@ -563,7 +569,7 @@ final class MediaBrowserPageViewController: UIViewController,
     }
 
     private func playVideo(for objectID: NSManagedObjectID) {
-        guard let videoMessage = mediaManager.fileMessageProvider(for: objectID) as? VideoMessage,
+        guard let videoMessage = mediaManager.message(for: objectID, as: VideoMessage.self),
               let url = videoMessage.temporaryBlobDataURL() else {
             return
         }
@@ -652,10 +658,10 @@ final class MediaBrowserPageViewController: UIViewController,
         currentObjectID = objectID
     }
 
-    // MARK: - MediaBrowserMediaManagerDelegate
+    // MARK: - MediaBrowserItemManagerDelegate
 
-    func mediaChanged(
-        _ source: MediaBrowserMediaManager,
+    func itemsChanged(
+        _ source: MediaBrowserItemManager,
         didUpdateObjectIDs objectIDs: [NSManagedObjectID],
         reloadIDs: [NSManagedObjectID],
         reconfigureIDs: [NSManagedObjectID]
@@ -731,3 +737,21 @@ extension MediaBrowserPageViewController: AVPlayerViewControllerDelegate {
         playedVideoURL = nil
     }
 }
+
+// MARK: - Preview
+
+#if DEBUG
+
+    #Preview {
+        let previewData = MediaBrowserPreviewData()
+        return UINavigationController(
+            rootViewController: MediaBrowserPageViewController(
+                mediaManager: previewData.makeItemManager(kind: .media),
+                objectID: previewData.mediaSamples[0].objectID,
+                onClose: { },
+                isShareMediaDisabled: { false }
+            )
+        )
+    }
+
+#endif

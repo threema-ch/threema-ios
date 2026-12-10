@@ -1,12 +1,23 @@
 import CocoaLumberjackSwift
 import Foundation
+import Synchronization
 
 public final class FileUtility: NSObject, FileUtilityProtocol {
     
-    public private(set) nonisolated(unsafe) static var shared: FileUtilityProtocol!
-    
+    /// Used from any thread, so the instance is shared as such
+    private struct SharedInstance: @unchecked Sendable {
+        let fileUtility: FileUtilityProtocol?
+    }
+
+    // Replaced while other threads read it (e.g. by tests setting up the remote secret)
+    private static let sharedInstance = Mutex(SharedInstance(fileUtility: nil))
+
+    public static var shared: FileUtilityProtocol! {
+        sharedInstance.withLock { $0 }.fileUtility
+    }
+
     public static func updateSharedInstance(with fileUtility: FileUtilityProtocol) {
-        shared = fileUtility
+        sharedInstance.withLock { $0 = SharedInstance(fileUtility: fileUtility) }
     }
 
     private let fileManager: FileManager

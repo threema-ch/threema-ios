@@ -67,7 +67,8 @@ public final class GlobalGroupCallManagerSingleton: NSObject {
             groupCallSessionHelper: GroupCallSessionHelper.shared,
             groupCallBundleUtil: GroupCallBundleUtil.shared,
             isRunningForScreenshots: ProcessInfoHelper.isRunningForScreenshots,
-            audioSessionManager: BusinessInjector.ui.audioSessionManager
+            audioSessionManager: BusinessInjector.ui.audioSessionManager,
+            idleTimer: GroupCallIdleTimer()
         ),
         backgroundBusinessInjector: BusinessInjectorProtocol = BusinessInjector(forBackgroundProcess: true)
     ) {

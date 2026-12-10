@@ -1,12 +1,34 @@
 import Foundation
+import Synchronization
 @testable import ThreemaFramework
 
 final class ServerConnectorMock: NSObject, ServerConnectorProtocol {
 
-    var reflectMessageCalls = [Data]()
-    var sendMessageCalls = [BoxedMessage]()
-    var completedProcessingMessageCalls = [BoxedMessage]()
-    var disconnectCalls = [ConnectionInitiator]()
+    // Tasks send and reflect from concurrent queues (e.g. one per group member), so the recorded calls are guarded
+    var reflectMessageCalls: [Data] {
+        get { recordedReflectMessageCalls.withLock { $0 } }
+        set { recordedReflectMessageCalls.withLock { $0 = newValue } }
+    }
+
+    var sendMessageCalls: [BoxedMessage] {
+        get { recordedSendMessageCalls.withLock { $0 } }
+        set { recordedSendMessageCalls.withLock { $0 = newValue } }
+    }
+
+    var completedProcessingMessageCalls: [BoxedMessage] {
+        get { recordedCompletedProcessingMessageCalls.withLock { $0 } }
+        set { recordedCompletedProcessingMessageCalls.withLock { $0 = newValue } }
+    }
+
+    var disconnectCalls: [ConnectionInitiator] {
+        get { recordedDisconnectCalls.withLock { $0 } }
+        set { recordedDisconnectCalls.withLock { $0 = newValue } }
+    }
+
+    private let recordedReflectMessageCalls = Mutex<[Data]>([])
+    private let recordedSendMessageCalls = Mutex<[BoxedMessage]>([])
+    private let recordedCompletedProcessingMessageCalls = Mutex<[BoxedMessage]>([])
+    private let recordedDisconnectCalls = Mutex<[ConnectionInitiator]>([])
 
     var reflectMessageClosure: ((_ message: Data) -> NSError?)?
     var sendMessageClosure: ((_ message: BoxedMessage) -> Bool)?
@@ -73,15 +95,15 @@ final class ServerConnectorMock: NSObject, ServerConnectorProtocol {
     }
 
     func disconnect(initiator: ConnectionInitiator) {
-        disconnectCalls.append(initiator)
+        recordedDisconnectCalls.withLock { $0.append(initiator) }
     }
 
     func disconnect(initiator: ConnectionInitiator, force: Bool) {
-        disconnectCalls.append(initiator)
+        recordedDisconnectCalls.withLock { $0.append(initiator) }
     }
 
     func disconnectWait(initiator: ConnectionInitiator) -> Bool {
-        disconnectCalls.append(initiator)
+        recordedDisconnectCalls.withLock { $0.append(initiator) }
         return true
     }
     
@@ -120,7 +142,7 @@ final class ServerConnectorMock: NSObject, ServerConnectorProtocol {
     }
     
     func reflectMessage(_ message: Data) -> Error? {
-        reflectMessageCalls.append(message)
+        recordedReflectMessageCalls.withLock { $0.append(message) }
 
         return reflectMessageClosure?(message) ?? (connectionState == .loggedIn ? nil : ThreemaError.threemaError(
             "Not logged in",
@@ -129,7 +151,7 @@ final class ServerConnectorMock: NSObject, ServerConnectorProtocol {
     }
     
     func send(_ message: BoxedMessage) -> Bool {
-        sendMessageCalls.append(message)
+        recordedSendMessageCalls.withLock { $0.append(message) }
 
         if let sendMessageClosure {
             return sendMessageClosure(message)
@@ -153,7 +175,7 @@ final class ServerConnectorMock: NSObject, ServerConnectorProtocol {
     }
     
     func completedProcessingMessage(_ boxmsg: BoxedMessage) -> Bool {
-        completedProcessingMessageCalls.append(boxmsg)
+        recordedCompletedProcessingMessageCalls.withLock { $0.append(boxmsg) }
         return connectionState == .loggedIn
     }
     

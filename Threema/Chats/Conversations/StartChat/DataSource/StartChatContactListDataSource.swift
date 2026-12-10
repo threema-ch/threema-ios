@@ -47,6 +47,7 @@ final class StartChatContactListDataSource: UITableViewDiffableDataSource<
     }
 
     private let entityManager: EntityManager
+    private let userSettings: any UserSettingsProtocol
     private var snapshotSubscription: Cancellable?
     private var providerSnapshot = ContactListProvider.ContactListSnapshot()
     private var sectionTitles: [String] { ThreemaLocalizedIndexedCollation.sectionIndexTitles }
@@ -72,9 +73,11 @@ final class StartChatContactListDataSource: UITableViewDiffableDataSource<
         provider: ContactListProvider,
         cellProvider: ContactListCellProvider,
         entityManager: EntityManager,
+        userSettings: any UserSettingsProtocol,
         in tableView: UITableView,
     ) {
         self.entityManager = entityManager
+        self.userSettings = userSettings
 
         super.init(tableView: tableView) { tableView, indexPath, row in
             switch row {
@@ -183,7 +186,7 @@ final class StartChatContactListDataSource: UITableViewDiffableDataSource<
                 : Set(
                     entityManager.entityFetcher.matchingContactsForContactListSearch(
                         containing: filterText,
-                        hideStaleContacts: UserSettings.shared().hideStaleContacts
+                        hideStaleContacts: userSettings.hideStaleContacts
                     )
                 )
 

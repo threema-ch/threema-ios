@@ -291,3 +291,32 @@ final class MediaBrowserGridCollectionViewCell: UICollectionViewCell, Reusable {
         }
     }
 }
+
+// MARK: - Preview
+
+#if DEBUG
+
+    #Preview("States") {
+        let previewData = MediaBrowserPreviewData()
+        return MediaBrowserPreviewCellsViewController<MediaBrowserGridCollectionViewCell>(
+            samples: previewData.mediaSamples,
+            itemSize: CGSize(width: 130, height: 130)
+        ) { cell, sample in
+            cell.thumbnailDisplayMessage = previewData.message(for: sample, as: ThumbnailDisplayMessage.self)
+        }
+    }
+
+    #Preview("Selecting") {
+        let previewData = MediaBrowserPreviewData()
+        let selectedIDs = Set(previewData.mediaSamples.prefix(2).map(\.objectID))
+        return MediaBrowserPreviewCellsViewController<MediaBrowserGridCollectionViewCell>(
+            samples: previewData.mediaSamples,
+            itemSize: CGSize(width: 130, height: 130)
+        ) { cell, sample in
+            cell.thumbnailDisplayMessage = previewData.message(for: sample, as: ThumbnailDisplayMessage.self)
+            cell.isMultiselecting = true
+            cell.isMultiselected = selectedIDs.contains(sample.objectID)
+        }
+    }
+
+#endif

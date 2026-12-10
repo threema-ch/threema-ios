@@ -537,6 +537,7 @@ final class MediatorReflectedIncomingMessageProcessor {
         voipCallOfferMessage amsg: BoxVoIPCallOfferMessage
     ) throws -> Promise<Void> {
         let senderIdentity = try getSenderIdentity(for: imsg)
+        amsg.date = getCreatedAt(for: imsg)
         guard let msg = VoIPCallMessageDecoder.decodeVoIPCallOffer(
             from: amsg,
             receivedAsReflected: true,
@@ -556,6 +557,7 @@ final class MediatorReflectedIncomingMessageProcessor {
         voipCallAnswerMessage amsg: BoxVoIPCallAnswerMessage
     ) throws -> Promise<Void> {
         let senderIdentity = try getSenderIdentity(for: imsg)
+        amsg.date = getCreatedAt(for: imsg)
         guard let msg = VoIPCallMessageDecoder.decodeVoIPCallAnswer(
             from: amsg,
             receivedAsReflected: true,
@@ -575,6 +577,7 @@ final class MediatorReflectedIncomingMessageProcessor {
         voipCallIceCandidatesMessage amsg: BoxVoIPCallIceCandidatesMessage
     ) throws -> Promise<Void> {
         let senderIdentity = try getSenderIdentity(for: imsg)
+        amsg.date = getCreatedAt(for: imsg)
         guard let msg = VoIPCallMessageDecoder.decodeVoIPCallIceCandidates(
             from: amsg,
             receivedAsReflected: true,
@@ -594,6 +597,7 @@ final class MediatorReflectedIncomingMessageProcessor {
         voipCallHangupMessage amsg: BoxVoIPCallHangupMessage
     ) throws -> Promise<Void> {
         let senderIdentity = try getSenderIdentity(for: imsg)
+        amsg.date = getCreatedAt(for: imsg)
         guard let msg = VoIPCallMessageDecoder.decodeVoIPCallHangup(
             from: amsg,
             contactIdentity: senderIdentity,
@@ -614,6 +618,7 @@ final class MediatorReflectedIncomingMessageProcessor {
         voipCallRingingMessage amsg: BoxVoIPCallRingingMessage
     ) throws -> Promise<Void> {
         let senderIdentity = try getSenderIdentity(for: imsg)
+        amsg.date = getCreatedAt(for: imsg)
         guard let msg = VoIPCallMessageDecoder.decodeVoIPCallRinging(
             from: amsg,
             contactIdentity: senderIdentity,

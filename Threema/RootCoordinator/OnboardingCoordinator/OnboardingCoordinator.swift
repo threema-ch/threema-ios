@@ -103,7 +103,11 @@ final class OnboardingCoordinator: Coordinator {
 
     private var safeRestoreOrigin: SafeRestoreOrigin = .restoreOptionBackup
 
-    private lazy var restoreLocalBackupManager = OnboardingRestoreLocalBackupManager()
+    private let localBackupRestoreCleanup = LocalBackupRestoreCleanup()
+
+    private lazy var restoreLocalBackupManager = OnboardingRestoreLocalBackupManager(
+        cleanup: localBackupRestoreCleanup
+    )
 
     /// Kept alive while the local backup picker is on screen: `UIDocumentPickerViewController` holds its delegate
     /// weakly.
@@ -404,7 +408,12 @@ final class OnboardingCoordinator: Coordinator {
         let navigationController = UINavigationController()
         navigationController.isNavigationBarHidden = true
         window.rootViewController = navigationController
-        
+
+        // Also when the fetch throws, so the screen that started it can show the failure
+        defer {
+            window.rootViewController = previousVC
+        }
+
         let viewsManager = RemoteSecretInitializeViewsManager(
             navigationController: navigationController,
             showDeleteAfterRetries: 0
@@ -436,9 +445,7 @@ final class OnboardingCoordinator: Coordinator {
                 }
             }
         )
-        
-        window.rootViewController = previousVC
-        
+
         return try resolver.continueAfterFetch(
             remoteSecretManager: fetchedRSManager
         )
@@ -1020,13 +1027,7 @@ extension OnboardingCoordinator {
     }
 
     /// Asks for the recovery key the picked backup was encrypted with.
-    ///
-    /// - Parameter isNavigatingBack: Animates the navigation backwards, for returning here from the restore screen.
-    private func showLocalBackupRecoveryKeyEntry(
-        for backupURL: URL,
-        from splash: any SplashPresenting,
-        isNavigatingBack: Bool = false
-    ) {
+    private func showLocalBackupRecoveryKeyEntry(for backupURL: URL, from splash: any SplashPresenting) {
         let model = LocalBackupRecoveryKeyEntryViewModel()
 
         model.onContinueButtonTapped = { [weak self, weak splash] recoveryKey in
@@ -1043,12 +1044,7 @@ extension OnboardingCoordinator {
             splash?.navigateBackToRestoreOptionBackupViewController()
         }
 
-        if isNavigatingBack {
-            splash.navigateBack(to: keyEntryViewController)
-        }
-        else {
-            splash.navigate(to: keyEntryViewController)
-        }
+        splash.navigate(to: keyEntryViewController)
     }
 
     private func showLocalBackupRestore(
@@ -1068,12 +1064,19 @@ extension OnboardingCoordinator {
             )
         }
 
+        // Only if the file name or the recovery key is wrong
         model.onTryAgainButtonTapped = { [weak self, weak splash] in
             guard let self, let splash else {
                 return
             }
 
-            showLocalBackupRecoveryKeyEntry(for: backupURL, from: splash, isNavigatingBack: true)
+            splash.navigateBackToRestoreOptionBackupViewController()
+            showLocalBackupFilePicker(from: splash)
+        }
+
+        model.onCloseAppButtonTapped = {
+            DDLogNotice("[LocalBackupRestore] Closing the app to clean up the failed restore")
+            exit(EXIT_SUCCESS)
         }
 
         model.onDismissButtonTapped = { [weak splash] in
@@ -1098,15 +1101,13 @@ extension OnboardingCoordinator {
                         keychainManager: completion.keychainManager,
                         businessInjector: completion.businessInjector
                     )
+
+                    localBackupRestoreCleanup.clearPending()
                 }
                 catch {
                     DDLogError("[LocalBackupRestore] Completing onboarding failed: \(error)")
 
-                    model?.state = .failed
-                    model?.restoreError = (
-                        title: #localize("safe_restore_failed"),
-                        content: error.localizedDescription
-                    )
+                    model?.fail(with: LocalBackupRestoreViewModel.RestartRequiredError(underlyingError: error))
                 }
             }
         }
@@ -1130,6 +1131,8 @@ extension OnboardingCoordinator {
     /// - Returns: What `completeOnboarding(remoteSecretManager:keychainManager:businessInjector:)` needs. Onboarding is
     ///   deliberately not completed here: that would drop the user into the chats the moment the restore finishes,
     ///   instead of leaving the restore screen up until they tap "Continue to Chats".
+    /// - Throws: A `LocalBackupRestoreViewModel.RestartRequiredError` if the restore stored data before it failed.
+    ///   Anything else left the app as it was, so the restore can be retried right away.
     private func performLocalBackupRestore(
         backupURL: URL,
         recoveryKey: String,
@@ -1139,25 +1142,38 @@ extension OnboardingCoordinator {
         keychainManager: any KeychainManagerProtocol,
         businessInjector: any BusinessInjectorProtocol
     ) {
-        _ = try await restoreLocalBackupManager.restoreIdentity(from: backupURL, recoveryKey: recoveryKey)
+        do {
+            _ = try await restoreLocalBackupManager.restoreIdentity(from: backupURL, recoveryKey: recoveryKey)
 
-        let (remoteSecretManager, keychainManager) = try await resolveRemoteSecret()
-        let businessInjector = try await businessResolver.resolve(
-            with: remoteSecretManager,
-            and: keychainManager
-        )
+            let (remoteSecretManager, keychainManager) = try await resolveRemoteSecret()
+            let businessInjector = try await businessResolver.resolve(
+                with: remoteSecretManager,
+                and: keychainManager
+            )
 
-        let progressUpdates = restoreLocalBackupManager.restoreData(
-            from: backupURL,
-            recoveryKey: recoveryKey
-        )
+            let progressUpdates = restoreLocalBackupManager.restoreData(
+                from: backupURL,
+                recoveryKey: recoveryKey,
+                remoteSecretManager: remoteSecretManager
+            )
 
-        for try await progress in progressUpdates {
-            await MainActor.run {
-                onProgress(progress)
+            for try await progress in progressUpdates {
+                await MainActor.run {
+                    onProgress(progress)
+                }
             }
-        }
 
-        return (remoteSecretManager, keychainManager, businessInjector)
+            // A cancelled stream finishes without throwing, which would pass for a complete restore
+            try Task.checkCancellation()
+
+            return (remoteSecretManager, keychainManager, businessInjector)
+        }
+        catch {
+            guard localBackupRestoreCleanup.isPending else {
+                throw error
+            }
+
+            throw LocalBackupRestoreViewModel.RestartRequiredError(underlyingError: error)
+        }
     }
 }

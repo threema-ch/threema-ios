@@ -26,9 +26,14 @@ final class OnboardingRestoreLocalBackupManager {
     }
 
     private let myIdentityStore: () -> MyIdentityStore
+    private let cleanup: LocalBackupRestoreCleanup
 
-    init(myIdentityStore: @escaping () -> MyIdentityStore = MyIdentityStore.shared) {
+    init(
+        myIdentityStore: @escaping () -> MyIdentityStore = MyIdentityStore.shared,
+        cleanup: LocalBackupRestoreCleanup = LocalBackupRestoreCleanup()
+    ) {
         self.myIdentityStore = myIdentityStore
+        self.cleanup = cleanup
     }
 
     // MARK: - Phase 1: Identity
@@ -57,7 +62,10 @@ final class OnboardingRestoreLocalBackupManager {
         // second time.
         let identityManager = BackupRestoreIdentityManager(
             myIdentityStore: myIdentityStore(),
-            fileUtility: FileUtility()
+            fileUtility: FileUtility(),
+            willStoreIdentity: { [cleanup] in
+                cleanup.markPending()
+            }
         )
 
         let identity = try await identityManager.restoreIdentity(from: backupURL, password: recoveryKey)
@@ -74,8 +82,10 @@ final class OnboardingRestoreLocalBackupManager {
     /// - Precondition: ``restoreIdentity(from:recoveryKey:)`` ran on this backup
     func restoreData(
         from backupURL: URL,
-        recoveryKey: String
-    ) -> AsyncThrowingStream<DataRestoreProgress, any Error> {
+        recoveryKey: String,
+        remoteSecretManager: any RemoteSecretManagerProtocol
+    )
+        -> AsyncThrowingStream<DataRestoreProgress, any Error> {
         let (stream, continuation) = AsyncThrowingStream<DataRestoreProgress, any Error>.makeStream()
 
         let task = Task {
@@ -104,6 +114,11 @@ final class OnboardingRestoreLocalBackupManager {
                     continuation.yield(progress)
                 }
 
+                // A cancelled stream finishes without throwing, and a partial restore must not keep the recovery key
+                try Task.checkCancellation()
+
+                adoptRecoveryKey(recoveryKey, remoteSecretManager: remoteSecretManager)
+
                 DDLogNotice("[LocalBackupRestore] Restore done")
 
                 continuation.finish()
@@ -121,6 +136,23 @@ final class OnboardingRestoreLocalBackupManager {
     }
 
     // MARK: - Private methods
+
+    /// Keeps the recovery key of the restored backup as the default, so the next backup can be restored with the same
+    /// key.
+    ///
+    /// The restored data is complete without it, so a failure only means the next backup gets a new key.
+    private func adoptRecoveryKey(_ recoveryKey: String, remoteSecretManager: any RemoteSecretManagerProtocol) {
+        let encryptionKeyService = BackupEncryptionKeyService(
+            keychainManager: KeychainManager(remoteSecretManager: remoteSecretManager)
+        )
+
+        do {
+            try encryptionKeyService.adoptKey(recoveryKey)
+        }
+        catch {
+            DDLogError("[LocalBackupRestore] Could not keep the recovery key: \(error)")
+        }
+    }
 
     /// The remote secret the identity is taken out of the backup with, before any identity exists.
     ///

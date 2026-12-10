@@ -1,25 +1,39 @@
 import Foundation
-import Sentry
+import SentrySwift
 import ThreemaFramework
 
 /// Strips everything that must never leave the device from a Sentry `Event`.
 struct EventSanitizer {
 
+    private enum ContextKey {
+        /// `NSException.userInfo`, which can hold Core Data objects with all their attribute values
+        static let exceptionUserInfo = "user info"
+        static let device = "device"
+        static let deviceState = [
+            "connection_type",
+            "connection_effective_type",
+            "hinge_status",
+            "low_power_mode",
+        ]
+    }
+
     /// Local contact identities to redact from exception descriptions. Defaults to the Core Data store.
     var contactIdentities: () -> Set<String> = { EventSanitizer.storedContactIdentities() }
 
     /// Removes everything we never want to upload
-    func sanitize(_ event: Sentry.Event) {
-        // Remove registers
+    func sanitize(_ event: SentryHeaders.Event) {
         event.threads?.forEach { $0.stacktrace?.registers = [:] }
         event.exceptions?.forEach { $0.stacktrace?.registers = [:] }
 
-        // Remove possible user info, some info might still be added server-side
         event.user?.geo = nil
         event.user?.ipAddress = nil
 
+        event.context?[ContextKey.exceptionUserInfo] = nil
+        for key in ContextKey.deviceState {
+            event.context?[ContextKey.device]?[key] = nil
+        }
+
         if let exceptions = event.exceptions, !exceptions.isEmpty {
-            // Looked up once for the whole event instead of once per exception.
             let identities = contactIdentities()
 
             for exception in exceptions {
@@ -33,9 +47,6 @@ struct EventSanitizer {
     }
 
     /// Truncates every line from the first sensitive keyword on and replaces local contact identities.
-    ///
-    /// - Parameter identities: Local contact identities to redact. Passed in rather than looked up, so
-    ///   an event with several exceptions queries the store once.
     func redact(exceptionDescription: String, identities: Set<String>) -> String {
         let keys = [
             "encryptionKey",
@@ -73,10 +84,7 @@ struct EventSanitizer {
         return linesArray.joined(separator: "\n")
     }
 
-    /// Local contact identities from Core Data.
-    ///
-    /// A background injector on purpose: this runs on Sentry's queue, which must never depend on the
-    /// main thread being free.
+    // Runs on Sentry's queue, which must not wait for the main thread
     private static func storedContactIdentities() -> Set<String> {
         BusinessInjector.ui.runInBackgroundAndWait { injector in
             injector.entityManager.entityFetcher.contactIdentities()
